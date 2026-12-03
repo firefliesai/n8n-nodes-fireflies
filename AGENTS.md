@@ -11,6 +11,7 @@ rm -rf dist
 pnpm run build
 pnpm run typecheck
 pnpm run format:check
+pnpm run lint
 pnpm run lint:n8n
 pnpm test
 .github/release-notes/check.sh
@@ -19,13 +20,10 @@ pnpm test
 Clean `dist/` first because TypeScript keeps stale files that could make the smoke check pass on old output.
 The build runs TypeScript and Gulp's `build:icons` task. A TypeScript-only build misses the icons.
 There is no `n8n-node-dev` dependency. Generated `dist/` files are ignored; do not commit them.
-The public checks above do not need registry credentials. Fireflies contributors
-with access to the org package registry can also install the shared Oxlint config
-with `pnpm --filter @firefliesai/n8n-nodes-fireflies-lint install --frozen-lockfile`
-and then run `pnpm run lint`. CI runs this check on main and same-repository PRs,
-not on fork PRs. Do not use the autofix or formatting scripts for verification.
+The checks above use only public dependencies. Oxlint rules are defined in
+`.oxlintrc.json`. Do not use the autofix or formatting scripts for verification.
 Tests use mocked requests and a checked-in GraphQL schema, so no API key or running n8n instance is needed.
-CI runs the public checks on every pull request.
+CI runs these checks on every pull request, including forks.
 
 After building, smoke-check the compiled entry points and icon without credentials:
 

@@ -1,11 +1,6 @@
-packages:
-  - tooling/oxlint
-sharedWorkspaceLockfile: false
 minimumReleaseAge: 1440
 minimumReleaseAgeExclude:
   - '@firefliesai/*'
-registries:
-  '@firefliesai': https://npm.pkg.github.com
 allowBuilds:
   cpu-features: false
   es5-ext: false

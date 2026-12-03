@@ -47,18 +47,7 @@ jobs:
       - name: Check n8n node conventions
         run: pnpm run lint:n8n
 
-      - name: Install shared Oxlint configuration
-        if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
-        env:
-          GTP_TOKEN: ${{ secrets.CROSS_REPO_TOKEN }}
-        run: |
-          AUTH_FILE="$(mktemp)"
-          trap 'rm -f "$AUTH_FILE"' EXIT
-          printf '%s\n' "//npm.pkg.github.com/:_authToken=\${GTP_TOKEN}" > "$AUTH_FILE"
-          PNPM_CONFIG_NPMRC_AUTH_FILE="$AUTH_FILE" pnpm --filter @firefliesai/n8n-nodes-fireflies-lint install --frozen-lockfile
-
       - name: Lint
-        if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
         run: pnpm run lint
 
       - name: Test

@@ -163,6 +163,12 @@ The node uses API Key authentication to securely connect to the Fireflies.ai API
 - [n8n community nodes documentation](https://docs.n8n.io/integrations/community-nodes/)
 - [Fireflies.ai API documentation](https://docs.fireflies.ai)
 
+## Development
+
+Install dependencies with `pnpm install --frozen-lockfile` and check the code
+with `pnpm run lint` and `pnpm test`. No private registry credentials are needed.
+See [AGENTS.md](AGENTS.md) for the full verification steps.
+
 ## Version history
 
 ### 2.3.0
