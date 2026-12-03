@@ -1,6 +1,6 @@
 packages:
   - tooling/oxlint
-dedupePeerDependents: false
+sharedWorkspaceLockfile: false
 minimumReleaseAge: 1440
 minimumReleaseAgeExclude:
   - '@firefliesai/*'

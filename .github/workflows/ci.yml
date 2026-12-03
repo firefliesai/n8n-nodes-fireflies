@@ -51,7 +51,11 @@ jobs:
         if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
         env:
           GTP_TOKEN: ${{ secrets.CROSS_REPO_TOKEN }}
-        run: env "npm_config_//npm.pkg.github.com/:_authToken=$GTP_TOKEN" pnpm --filter @firefliesai/n8n-nodes-fireflies-lint install --frozen-lockfile
+        run: |
+          AUTH_FILE="$(mktemp)"
+          trap 'rm -f "$AUTH_FILE"' EXIT
+          printf '%s\n' "//npm.pkg.github.com/:_authToken=\${GTP_TOKEN}" > "$AUTH_FILE"
+          PNPM_CONFIG_NPMRC_AUTH_FILE="$AUTH_FILE" pnpm --filter @firefliesai/n8n-nodes-fireflies-lint install --frozen-lockfile
 
       - name: Lint
         if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
