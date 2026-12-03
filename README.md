@@ -163,6 +163,12 @@ The node uses API Key authentication to securely connect to the Fireflies.ai API
 - [n8n community nodes documentation](https://docs.n8n.io/integrations/community-nodes/)
 - [Fireflies.ai API documentation](https://docs.fireflies.ai)
 
+## Development
+
+Install dependencies with `pnpm install --frozen-lockfile` and check the code
+with `pnpm run lint` and `pnpm test`. No private registry credentials are needed.
+See [AGENTS.md](AGENTS.md) for the full verification steps.
+
 ## Version history
 
 ### 2.3.0
@@ -176,7 +182,7 @@ The node uses API Key authentication to securely connect to the Fireflies.ai API
   - **Transcript**: `Share` supports password links; `Update Privacy` adds participating teammates; `Get List` returns more fields (date, duration, privacy, attendees, channels, and more) and `Scope` is a dropdown; summaries include `notes`
   - **AskFred**: `Create Thread` and `Continue Thread` can generate suggested follow-up questions
 - 🐛 **Fixes**: `Upload Audio` now sends attendees and download authentication in the shape the API accepts (both were rejected before); `Create Bite` media type is a dropdown
-- 🧪 **Tests**: a Jest suite (`npm test`, run on every pull request) covers rate limiting and every new operation, and a contract test checks every GraphQL document, every API operation and every enum option against the public API schema
+- 🧪 **Tests**: a Vitest suite (`pnpm test`, run on every pull request) covers rate limiting and every new operation, and a contract test checks every GraphQL document, every API operation and every enum option against the public API schema
 
 ### 2.2.0
 

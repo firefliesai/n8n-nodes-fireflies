@@ -1,0 +1,10 @@
+minimumReleaseAge: 1440
+minimumReleaseAgeExclude:
+  - '@firefliesai/*'
+allowBuilds:
+  cpu-features: false
+  es5-ext: false
+  eslint-plugin-n8n-nodes-base: false
+  fsevents: false
+  isolated-vm: true
+  ssh2: false

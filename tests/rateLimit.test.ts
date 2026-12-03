@@ -1,5 +1,6 @@
 import { NodeApiError, NodeOperationError } from 'n8n-workflow';
 import type { IExecuteFunctions, INode } from 'n8n-workflow';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   FirefliesRateLimitError,
@@ -67,7 +68,7 @@ function fakeExecuteFunctions(
     itemCount?: number;
   } = {},
 ) {
-  const httpRequestWithAuthentication = jest.fn(async () => {
+  const httpRequestWithAuthentication = vi.fn(async () => {
     const next = responses.shift();
     if (!next) throw new Error('no more responses scripted');
     return await next();
@@ -96,7 +97,7 @@ async function runWithFakeWaits<T>(
 ): Promise<{ result: T; waitedMs: number }> {
   const realSetTimeout = setTimeout;
   const flushMicrotasks = () => new Promise<void>((resolve) => realSetTimeout(resolve, 0));
-  jest.useFakeTimers();
+  vi.useFakeTimers();
   try {
     let waitedMs = 0;
     let done = false;
@@ -108,17 +109,17 @@ async function runWithFakeWaits<T>(
     for (let rounds = 0; !done; rounds++) {
       if (rounds > 1_000) throw new Error('work never settled under fake timers');
       await flushMicrotasks();
-      if (jest.getTimerCount() > 0) {
-        const before = jest.now();
-        jest.advanceTimersToNextTimer();
-        waitedMs += jest.now() - before;
+      if (vi.getTimerCount() > 0) {
+        const before = Date.now();
+        vi.advanceTimersToNextTimer();
+        waitedMs += Date.now() - before;
       }
     }
     const outcome = await settled;
     if (!outcome.ok) throw outcome.error;
     return { result: outcome.value, waitedMs };
   } finally {
-    jest.useRealTimers();
+    vi.useRealTimers();
   }
 }
 
@@ -207,8 +208,8 @@ describe('getRateLimitInfo', () => {
 
 describe('withRateLimitRetry', () => {
   it('waits the advertised time and retries a burst rejection', async () => {
-    const sleepFn = jest.fn(async () => undefined);
-    const request = jest
+    const sleepFn = vi.fn(async () => undefined);
+    const request = vi
       .fn()
       .mockRejectedValueOnce(http429Error({ 'retry-after': '3' }))
       .mockResolvedValueOnce('ok');
@@ -221,8 +222,8 @@ describe('withRateLimitRetry', () => {
   });
 
   it('gives up after RATE_LIMIT_RETRY.maxRetries with a FirefliesRateLimitError', async () => {
-    const sleepFn = jest.fn(async () => undefined);
-    const request = jest.fn().mockRejectedValue(http429Error({ 'retry-after': '2' }));
+    const sleepFn = vi.fn(async () => undefined);
+    const request = vi.fn().mockRejectedValue(http429Error({ 'retry-after': '2' }));
 
     await expect(withRateLimitRetry(request, { sleepFn, now: () => NOW })).rejects.toBeInstanceOf(
       FirefliesRateLimitError,
@@ -235,8 +236,8 @@ describe('withRateLimitRetry', () => {
   it('waits out the full 60 seconds a first per-minute rejection advertises', async () => {
     // The API arms the block for the whole window at the first rejection and
     // reports its expiry, so the realistic first 429 says Retry-After: 60.
-    const sleepFn = jest.fn(async () => undefined);
-    const request = jest
+    const sleepFn = vi.fn(async () => undefined);
+    const request = vi
       .fn()
       .mockRejectedValueOnce(http429Error({ 'retry-after': '60' }))
       .mockResolvedValueOnce('ok');
@@ -248,9 +249,9 @@ describe('withRateLimitRetry', () => {
   });
 
   it('does not wait for a daily-quota rejection longer than maxWaitMs', async () => {
-    const sleepFn = jest.fn(async () => undefined);
+    const sleepFn = vi.fn(async () => undefined);
     const tooLong = RATE_LIMIT_RETRY.maxWaitMs / 1000 + 1;
-    const request = jest.fn().mockRejectedValue(http429Error({ 'retry-after': String(tooLong) }));
+    const request = vi.fn().mockRejectedValue(http429Error({ 'retry-after': String(tooLong) }));
 
     const pending = withRateLimitRetry(request, { sleepFn, now: () => NOW });
 
@@ -261,9 +262,9 @@ describe('withRateLimitRetry', () => {
   });
 
   it('rethrows anything that is not a rate limit untouched', async () => {
-    const sleepFn = jest.fn(async () => undefined);
+    const sleepFn = vi.fn(async () => undefined);
     const boom = new Error('boom');
-    const request = jest.fn().mockRejectedValue(boom);
+    const request = vi.fn().mockRejectedValue(boom);
 
     await expect(withRateLimitRetry(request, { sleepFn })).rejects.toBe(boom);
     expect(request).toHaveBeenCalledTimes(1);

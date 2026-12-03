@@ -2,7 +2,10 @@ import { IExecuteFunctions, INodeExecutionData } from 'n8n-workflow';
 import { callGraphQLApi } from '../../transport';
 import { deleteAskFredThreadMutation, handleOperationError } from '../../helpers';
 
-export async function deleteThread(ef: IExecuteFunctions, index: number): Promise<INodeExecutionData> {
+export async function deleteThread(
+  ef: IExecuteFunctions,
+  index: number,
+): Promise<INodeExecutionData> {
   try {
     const threadId = ef.getNodeParameter('threadId', index) as string;
 
@@ -19,7 +22,7 @@ export async function deleteThread(ef: IExecuteFunctions, index: number): Promis
       ef.getNode(),
       error,
       ef.continueOnFail(),
-      'deleteThread'
+      'deleteThread',
     );
 
     return {

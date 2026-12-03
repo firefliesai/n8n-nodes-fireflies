@@ -1,4 +1,5 @@
 import type { IExecuteFunctions, INode } from 'n8n-workflow';
+import { describe, expect, it, vi } from 'vitest';
 
 import { resourceOperationsFunctions } from '../nodes/Fireflies/operations';
 import { MAX_PAGES } from '../nodes/Fireflies/operations/cursorPagination';
@@ -17,12 +18,12 @@ const ok = (data: unknown) => ({ statusCode: 200, headers: {}, body: { data } })
 /** Execute context that records each GraphQL request and answers from a script. */
 function harness(parameters: Record<string, unknown>, responses: Array<unknown>) {
   const requests: Array<{ query: string; variables?: Record<string, any> }> = [];
-  const httpRequestWithAuthentication = jest.fn(async (_cred: string, options: any) => {
+  const httpRequestWithAuthentication = vi.fn(async (_cred: string, options: any) => {
     requests.push(options.body);
     if (!responses.length) throw new Error('no more responses scripted');
     return responses.shift();
   });
-  const httpRequest = jest.fn(async () => ({}));
+  const httpRequest = vi.fn(async () => ({}));
   const binary = { mimeType: 'audio/mpeg', fileName: 'standup.mp3', data: '' };
   const fileBuffer = Buffer.from('fake-audio-bytes');
   const ef = {
@@ -33,8 +34,8 @@ function harness(parameters: Record<string, unknown>, responses: Array<unknown>)
     helpers: {
       httpRequestWithAuthentication,
       httpRequest,
-      assertBinaryData: jest.fn(() => binary),
-      getBinaryDataBuffer: jest.fn(async () => fileBuffer),
+      assertBinaryData: vi.fn(() => binary),
+      getBinaryDataBuffer: vi.fn(async () => fileBuffer),
     },
   } as unknown as IExecuteFunctions;
   return { ef, requests, httpRequest, fileBuffer };

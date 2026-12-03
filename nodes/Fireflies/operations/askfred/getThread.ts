@@ -19,7 +19,7 @@ export async function getThread(ef: IExecuteFunctions, index: number): Promise<I
       ef.getNode(),
       error,
       ef.continueOnFail(),
-      'getThread'
+      'getThread',
     );
 
     return {

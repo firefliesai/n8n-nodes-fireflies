@@ -2,7 +2,10 @@ import { IExecuteFunctions, INodeExecutionData } from 'n8n-workflow';
 import { callGraphQLApi } from '../../transport';
 import { getUsersQuery, handleOperationError } from '../../helpers';
 
-export async function getUsers(ef: IExecuteFunctions, index: number): Promise<INodeExecutionData[]> {
+export async function getUsers(
+  ef: IExecuteFunctions,
+  index: number,
+): Promise<INodeExecutionData[]> {
   try {
     const response = await callGraphQLApi.call(ef, getUsersQuery, {});
 
@@ -17,7 +20,7 @@ export async function getUsers(ef: IExecuteFunctions, index: number): Promise<IN
       ef.getNode(),
       error,
       ef.continueOnFail(),
-      'getUsers'
+      'getUsers',
     );
 
     return [{ json: errorResponse }];

@@ -15,12 +15,7 @@ export async function getBite(ef: IExecuteFunctions, index: number): Promise<INo
       },
     };
   } catch (error) {
-    const errorResponse = handleOperationError(
-      ef.getNode(),
-      error,
-      ef.continueOnFail(),
-      'getBite'
-    );
+    const errorResponse = handleOperationError(ef.getNode(), error, ef.continueOnFail(), 'getBite');
 
     return {
       json: errorResponse,

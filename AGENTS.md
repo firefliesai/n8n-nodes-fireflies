@@ -2,24 +2,28 @@
 
 ## Install and verify
 
-Use Node.js 26.13.1 and npm, matching CI. Use `package-lock.json` for installs, not the older `pnpm-lock.yaml`.
+Use Node.js 26.13.1 and the pnpm version pinned in `package.json`, matching CI.
 Run these commands from the repository root:
 
 ```sh
-npm ci
+pnpm --filter . install --frozen-lockfile
 rm -rf dist
-npm run build
-npm run lint
-npm test
+pnpm run build
+pnpm run typecheck
+pnpm run format:check
+pnpm run lint
+pnpm run lint:n8n
+pnpm test
 .github/release-notes/check.sh
 ```
 
 Clean `dist/` first because TypeScript keeps stale files that could make the smoke check pass on old output.
 The build runs TypeScript and Gulp's `build:icons` task. A TypeScript-only build misses the icons.
 There is no `n8n-node-dev` dependency. Generated `dist/` files are ignored; do not commit them.
-Lint is check-only. Do not use the autofix or formatting scripts for verification.
+The checks above use only public dependencies. Oxlint rules are defined in
+`.oxlintrc.json`. Do not use the autofix or formatting scripts for verification.
 Tests use mocked requests and a checked-in GraphQL schema, so no API key or running n8n instance is needed.
-CI already runs the commands above on pull requests.
+CI runs these checks on every pull request, including forks.
 
 After building, smoke-check the compiled entry points and icon without credentials:
 

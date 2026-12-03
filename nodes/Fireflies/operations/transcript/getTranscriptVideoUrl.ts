@@ -2,7 +2,10 @@ import { IExecuteFunctions, INodeExecutionData } from 'n8n-workflow';
 import { callGraphQLApi } from '../../transport';
 import { getTranscriptVideoUrlQuery, handleOperationError } from '../../helpers';
 
-export async function getTranscriptVideoUrl(ef: IExecuteFunctions, index: number): Promise<INodeExecutionData> {
+export async function getTranscriptVideoUrl(
+  ef: IExecuteFunctions,
+  index: number,
+): Promise<INodeExecutionData> {
   try {
     const transcriptId = ef.getNodeParameter('transcriptId', index) as string;
 
@@ -19,7 +22,7 @@ export async function getTranscriptVideoUrl(ef: IExecuteFunctions, index: number
       ef.getNode(),
       error,
       ef.continueOnFail(),
-      'getTranscriptVideoUrl'
+      'getTranscriptVideoUrl',
     );
 
     return {

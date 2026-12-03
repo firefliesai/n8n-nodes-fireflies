@@ -2,7 +2,10 @@ import { IExecuteFunctions, INodeExecutionData } from 'n8n-workflow';
 import { callGraphQLApi } from '../../transport';
 import { deleteTranscriptMutation, handleOperationError } from '../../helpers';
 
-export async function deleteTranscript(ef: IExecuteFunctions, index: number): Promise<INodeExecutionData> {
+export async function deleteTranscript(
+  ef: IExecuteFunctions,
+  index: number,
+): Promise<INodeExecutionData> {
   try {
     const id = ef.getNodeParameter('transcriptId', index) as string;
 
@@ -19,7 +22,7 @@ export async function deleteTranscript(ef: IExecuteFunctions, index: number): Pr
       ef.getNode(),
       error,
       ef.continueOnFail(),
-      'deleteTranscript'
+      'deleteTranscript',
     );
 
     return {

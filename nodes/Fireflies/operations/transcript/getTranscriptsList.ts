@@ -2,7 +2,10 @@ import { IExecuteFunctions, INodeExecutionData } from 'n8n-workflow';
 import { callGraphQLApi } from '../../transport';
 import { getTranscriptsListQuery, handleOperationError } from '../../helpers';
 
-export async function getTranscriptsList(ef: IExecuteFunctions, index: number): Promise<INodeExecutionData[]> {
+export async function getTranscriptsList(
+  ef: IExecuteFunctions,
+  index: number,
+): Promise<INodeExecutionData[]> {
   try {
     const limit = ef.getNodeParameter('limit', index, 50) as number;
     const skip = ef.getNodeParameter('skip', index, 0) as number;
@@ -41,11 +44,17 @@ export async function getTranscriptsList(ef: IExecuteFunctions, index: number): 
     if (filters.keyword) variables.keyword = filters.keyword;
     if (filters.scope) variables.scope = filters.scope;
     if (filters.organizers) {
-      const organizers = filters.organizers.split(',').map((s) => s.trim()).filter(Boolean);
+      const organizers = filters.organizers
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
       if (organizers.length > 0) variables.organizers = organizers;
     }
     if (filters.participants) {
-      const participants = filters.participants.split(',').map((s) => s.trim()).filter(Boolean);
+      const participants = filters.participants
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
       if (participants.length > 0) variables.participants = participants;
     }
     if (filters.channelId) variables.channelId = filters.channelId;
@@ -63,7 +72,7 @@ export async function getTranscriptsList(ef: IExecuteFunctions, index: number): 
       ef.getNode(),
       error,
       ef.continueOnFail(),
-      'getTranscriptsList'
+      'getTranscriptsList',
     );
 
     return [{ json: errorResponse }];

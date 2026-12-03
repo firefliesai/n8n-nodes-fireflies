@@ -2,7 +2,10 @@ import { IExecuteFunctions, INodeExecutionData } from 'n8n-workflow';
 import { callGraphQLApi } from '../../transport';
 import { getChannelQuery, handleOperationError } from '../../helpers';
 
-export async function getChannel(ef: IExecuteFunctions, index: number): Promise<INodeExecutionData> {
+export async function getChannel(
+  ef: IExecuteFunctions,
+  index: number,
+): Promise<INodeExecutionData> {
   try {
     const channelId = ef.getNodeParameter('channelId', index) as string;
 
@@ -23,7 +26,7 @@ export async function getChannel(ef: IExecuteFunctions, index: number): Promise<
       ef.getNode(),
       error,
       ef.continueOnFail(),
-      'getChannel'
+      'getChannel',
     );
 
     return {

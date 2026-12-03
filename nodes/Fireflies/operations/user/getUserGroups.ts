@@ -2,9 +2,14 @@ import { IExecuteFunctions, INodeExecutionData } from 'n8n-workflow';
 import { callGraphQLApi } from '../../transport';
 import { getUserGroupsQuery, handleOperationError } from '../../helpers';
 
-export async function getUserGroups(ef: IExecuteFunctions, index: number): Promise<INodeExecutionData[]> {
+export async function getUserGroups(
+  ef: IExecuteFunctions,
+  index: number,
+): Promise<INodeExecutionData[]> {
   try {
-    const additionalFields = ef.getNodeParameter('additionalFields', index, {}) as { mine?: boolean };
+    const additionalFields = ef.getNodeParameter('additionalFields', index, {}) as {
+      mine?: boolean;
+    };
     const variables: Record<string, any> = {};
     if (additionalFields.mine !== undefined) variables.mine = additionalFields.mine;
 
@@ -21,7 +26,7 @@ export async function getUserGroups(ef: IExecuteFunctions, index: number): Promi
       ef.getNode(),
       error,
       ef.continueOnFail(),
-      'getUserGroups'
+      'getUserGroups',
     );
 
     return [{ json: errorResponse }];
