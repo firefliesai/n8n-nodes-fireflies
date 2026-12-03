@@ -2,7 +2,10 @@ import { IExecuteFunctions, INodeExecutionData } from 'n8n-workflow';
 import { callGraphQLApi } from '../../transport';
 import { getBitesQuery, handleOperationError } from '../../helpers';
 
-export async function getBites(ef: IExecuteFunctions, index: number): Promise<INodeExecutionData[]> {
+export async function getBites(
+  ef: IExecuteFunctions,
+  index: number,
+): Promise<INodeExecutionData[]> {
   try {
     const filterBy = ef.getNodeParameter('filterBy', index) as string;
     const limit = ef.getNodeParameter('limit', index, 10) as number;
@@ -30,7 +33,7 @@ export async function getBites(ef: IExecuteFunctions, index: number): Promise<IN
       ef.getNode(),
       error,
       ef.continueOnFail(),
-      'getBites'
+      'getBites',
     );
     return [{ json: errorResponse }];
   }

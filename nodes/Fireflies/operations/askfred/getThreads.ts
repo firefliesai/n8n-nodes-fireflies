@@ -2,7 +2,10 @@ import { IExecuteFunctions, INodeExecutionData } from 'n8n-workflow';
 import { callGraphQLApi } from '../../transport';
 import { getAskFredThreadsQuery, handleOperationError } from '../../helpers';
 
-export async function getThreads(ef: IExecuteFunctions, index: number): Promise<INodeExecutionData[]> {
+export async function getThreads(
+  ef: IExecuteFunctions,
+  index: number,
+): Promise<INodeExecutionData[]> {
   try {
     const transcriptId = ef.getNodeParameter('transcriptId', index, '') as string;
 
@@ -25,7 +28,7 @@ export async function getThreads(ef: IExecuteFunctions, index: number): Promise<
       ef.getNode(),
       error,
       ef.continueOnFail(),
-      'getThreads'
+      'getThreads',
     );
 
     return [{ json: errorResponse }];

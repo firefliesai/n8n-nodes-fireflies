@@ -2,7 +2,10 @@ import { IExecuteFunctions, INodeExecutionData } from 'n8n-workflow';
 import { callGraphQLApi } from '../../transport';
 import { updateMeetingChannelMutation, handleOperationError } from '../../helpers';
 
-export async function updateMeetingChannel(ef: IExecuteFunctions, index: number): Promise<INodeExecutionData> {
+export async function updateMeetingChannel(
+  ef: IExecuteFunctions,
+  index: number,
+): Promise<INodeExecutionData> {
   try {
     const transcriptIdsRaw = ef.getNodeParameter('transcriptIds', index) as string;
     const channelId = ef.getNodeParameter('channelId', index) as string;
@@ -34,7 +37,7 @@ export async function updateMeetingChannel(ef: IExecuteFunctions, index: number)
       ef.getNode(),
       error,
       ef.continueOnFail(),
-      'updateMeetingChannel'
+      'updateMeetingChannel',
     );
 
     return {

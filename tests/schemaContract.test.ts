@@ -1,7 +1,7 @@
-import { readFileSync } from 'fs';
-import { join } from 'path';
+import { readFileSync } from 'node:fs';
 import { GraphQLEnumType, Kind, buildSchema, parse, validate } from 'graphql';
 import type { INodeProperties } from 'n8n-workflow';
+import { describe, expect, it } from 'vitest';
 
 import * as documents from '../nodes/Fireflies/helpers/queries';
 import { firefliesNodeProperties } from '../nodes/Fireflies/resources';
@@ -12,7 +12,7 @@ import { firefliesNodeProperties } from '../nodes/Fireflies/resources';
  * and these tests say what the node has to catch up on.
  */
 const schema = buildSchema(
-  readFileSync(join(__dirname, 'fixtures/public-api.schema.graphql'), 'utf8'),
+  readFileSync(new URL('fixtures/public-api.schema.graphql', import.meta.url), 'utf8'),
 );
 
 const graphqlDocuments: Array<[string, string]> = (

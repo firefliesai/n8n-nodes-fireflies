@@ -1,0 +1,9 @@
+{
+  "name": "@firefliesai/n8n-nodes-fireflies-lint",
+  "private": true,
+  "devDependencies": {
+    "@firefliesai/shared-libs.oxlint-config": "0.0.12",
+    "eslint": "^9.39.1",
+    "oxlint": "1.95.0"
+  }
+}

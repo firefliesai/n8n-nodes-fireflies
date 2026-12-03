@@ -2,7 +2,10 @@ import { IExecuteFunctions, INodeExecutionData } from 'n8n-workflow';
 import { callGraphQLApi } from '../../transport';
 import { getTranscriptQuery, handleOperationError } from '../../helpers';
 
-export async function getTranscript(ef: IExecuteFunctions, index: number): Promise<INodeExecutionData> {
+export async function getTranscript(
+  ef: IExecuteFunctions,
+  index: number,
+): Promise<INodeExecutionData> {
   try {
     const transcriptId = ef.getNodeParameter('transcriptId', index) as string;
 
@@ -19,7 +22,7 @@ export async function getTranscript(ef: IExecuteFunctions, index: number): Promi
       ef.getNode(),
       error,
       ef.continueOnFail(),
-      'getTranscript'
+      'getTranscript',
     );
 
     return {

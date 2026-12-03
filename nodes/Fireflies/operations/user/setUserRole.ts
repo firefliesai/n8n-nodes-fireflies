@@ -2,7 +2,10 @@ import { IExecuteFunctions, INodeExecutionData } from 'n8n-workflow';
 import { callGraphQLApi } from '../../transport';
 import { setUserRoleMutation, handleOperationError } from '../../helpers';
 
-export async function setUserRole(ef: IExecuteFunctions, index: number): Promise<INodeExecutionData> {
+export async function setUserRole(
+  ef: IExecuteFunctions,
+  index: number,
+): Promise<INodeExecutionData> {
   try {
     const userId = ef.getNodeParameter('userId', index) as string;
     const role = ef.getNodeParameter('role', index) as string;
@@ -20,7 +23,7 @@ export async function setUserRole(ef: IExecuteFunctions, index: number): Promise
       ef.getNode(),
       error,
       ef.continueOnFail(),
-      'setUserRole'
+      'setUserRole',
     );
 
     return {

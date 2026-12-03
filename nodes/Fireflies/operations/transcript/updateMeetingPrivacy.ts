@@ -2,7 +2,10 @@ import { IExecuteFunctions, INodeExecutionData } from 'n8n-workflow';
 import { callGraphQLApi } from '../../transport';
 import { updateMeetingPrivacyMutation, handleOperationError } from '../../helpers';
 
-export async function updateMeetingPrivacy(ef: IExecuteFunctions, index: number): Promise<INodeExecutionData> {
+export async function updateMeetingPrivacy(
+  ef: IExecuteFunctions,
+  index: number,
+): Promise<INodeExecutionData> {
   try {
     const transcriptId = ef.getNodeParameter('transcriptId', index) as string;
     const privacy = ef.getNodeParameter('privacy', index) as string;
@@ -22,7 +25,7 @@ export async function updateMeetingPrivacy(ef: IExecuteFunctions, index: number)
       ef.getNode(),
       error,
       ef.continueOnFail(),
-      'updateMeetingPrivacy'
+      'updateMeetingPrivacy',
     );
 
     return {

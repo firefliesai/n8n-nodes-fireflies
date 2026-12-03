@@ -2,7 +2,10 @@ import { IExecuteFunctions, INodeExecutionData } from 'n8n-workflow';
 import { callGraphQLApi } from '../../transport';
 import { getAIAppOutputsQuery, handleOperationError } from '../../helpers';
 
-export async function getAIAppOutputs(ef: IExecuteFunctions, index: number): Promise<INodeExecutionData[]> {
+export async function getAIAppOutputs(
+  ef: IExecuteFunctions,
+  index: number,
+): Promise<INodeExecutionData[]> {
   try {
     const appId = ef.getNodeParameter('appId', index) as string;
     const transcriptId = ef.getNodeParameter('transcriptId', index) as string;
@@ -29,7 +32,7 @@ export async function getAIAppOutputs(ef: IExecuteFunctions, index: number): Pro
       ef.getNode(),
       error,
       ef.continueOnFail(),
-      'getAIAppOutputs'
+      'getAIAppOutputs',
     );
 
     return [{ json: errorResponse }];

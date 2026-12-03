@@ -1,0 +1,14 @@
+packages:
+  - tooling/oxlint
+dedupePeerDependents: false
+minimumReleaseAge: 1440
+minimumReleaseAgeExclude:
+  - '@firefliesai/*'
+registries:
+  '@firefliesai': https://npm.pkg.github.com
+allowBuilds:
+  cpu-features: false
+  es5-ext: false
+  eslint-plugin-n8n-nodes-base: false
+  isolated-vm: true
+  ssh2: false
