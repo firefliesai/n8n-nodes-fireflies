@@ -7,5 +7,4 @@ allowBuilds:
   eslint-plugin-n8n-nodes-base: false
   fsevents: false
   isolated-vm: true
-  lefthook: true
   ssh2: false

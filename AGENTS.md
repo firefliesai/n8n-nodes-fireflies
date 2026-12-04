@@ -23,7 +23,6 @@ The build runs TypeScript and Gulp's `build:icons` task. A TypeScript-only build
 There is no `n8n-node-dev` dependency. Generated `dist/` files are ignored; do not commit them.
 `oxlint.config.mts` extends `@firefliesai/shared-libs.oxlint-config`.
 `oxlint.n8n.config.mjs` runs upstream n8n rules through Oxlint.
-Installation registers the Lefthook pre-commit checks.
 Do not use the autofix or formatting scripts for verification.
 Tests use mocked requests and a checked-in GraphQL schema, so no API key or running n8n instance is needed.
 Fork PRs without access to the Actions secret cannot install the shared config
