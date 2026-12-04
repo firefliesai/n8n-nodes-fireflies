@@ -24,13 +24,14 @@
   "scripts": {
     "build": "node node_modules/typescript-native/bin/tsc && gulp build:icons",
     "dev": "node node_modules/typescript-native/bin/tsc --watch",
-    "format": "oxfmt nodes credentials tests/*.ts index.ts",
-    "format:check": "oxfmt --check nodes credentials tests/*.ts index.ts",
+    "format": "oxfmt nodes credentials tests/*.ts index.ts oxlint.n8n.config.mjs",
+    "format:check": "oxfmt --check nodes credentials tests/*.ts index.ts oxlint.n8n.config.mjs",
     "lint": "oxlint --max-warnings=0 .",
     "lintfix": "oxlint --fix .",
-    "lint:n8n": "eslint -c .eslintrc.prepublish.js nodes credentials package.json",
+    "lint:n8n": "bash .github/lint-n8n.sh",
     "test": "vitest run",
     "typecheck": "tsrs -p tsconfig.test.json",
+    "prepare": "lefthook install",
     "prepublishOnly": "pnpm run build && pnpm run lint:n8n"
   },
   "files": [
@@ -47,8 +48,6 @@
   },
   "devDependencies": {
     "@types/node": "26.6.4",
-    "@typescript-eslint/parser": "~5.45",
-    "eslint": "8.57.1",
     "eslint-plugin-antfu": "3.3.1",
     "eslint-plugin-command": "3.5.3",
     "eslint-plugin-de-morgan": "2.3.0",
@@ -58,6 +57,7 @@
     "eslint-plugin-unused-imports": "4.4.1",
     "graphql": "^16.14.2",
     "gulp": "^4.0.2",
+    "lefthook": "2.2.4",
     "n8n-workflow": "2.49.5",
     "oxfmt": "0.80.0",
     "oxlint": "1.95.0",

@@ -29,11 +29,19 @@ jobs:
       version: ${{ steps.state.outputs.version }}
       published: ${{ steps.state.outputs.published }}
       released: ${{ steps.state.outputs.released }}
+      node-version: ${{ steps.state.outputs.node-version }}
+      pnpm-version: ${{ steps.state.outputs.pnpm-version }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
         with:
           persist-credentials: false
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
 
       - name: Read version and release state
         id: state
@@ -42,7 +50,9 @@ jobs:
         run: |
           NAME="$(node -p "require('./package.json').name")"
           VERSION="$(node -p "require('./package.json').version")"
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          NODE_VERSION="$(cat .nvmrc)"
+          PNPM_VERSION="$(node -p "require('./package.json').packageManager.slice('pnpm@'.length)")"
+          printf '%s\n' "version=$VERSION" "node-version=$NODE_VERSION" "pnpm-version=$PNPM_VERSION" >> "$GITHUB_OUTPUT"
 
           # Standalone assignment so a failed probe fails the step (inside
           # echo's argument its exit status would be lost)
@@ -79,7 +89,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: 26.13.1
+          node-version-file: .nvmrc
 
       - name: Install dependencies
         run: pnpm --filter . install --frozen-lockfile
@@ -91,7 +101,7 @@ jobs:
         run: pnpm run prepublishOnly
 
       - name: Pack
-        run: npm pack
+        run: pnpm pack
 
       - name: Upload package tarball
         uses: actions/upload-artifact@v7
@@ -102,7 +112,7 @@ jobs:
 
   publish:
     name: Publish to npm with provenance
-    needs: build
+    needs: [check, build]
     # npm trusted publishing and provenance require a GitHub-hosted runner.
     runs-on: ubuntu-latest
     permissions:
@@ -116,11 +126,15 @@ jobs:
         with:
           name: package
 
+      - uses: pnpm/action-setup@v6
+        with:
+          version: ${{ needs.check.outputs.pnpm-version }}
+
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: 26.13.1
-          registry-url: https://registry.npmjs.org
+          node-version: ${{ needs.check.outputs.node-version }}
+          package-manager-cache: false
 
       # Another run for the same version may have published since the check
       - name: Check npm again
@@ -129,10 +143,10 @@ jobs:
           TARBALL="$(ls ./*.tgz)"
           SPEC="$(tar -xOzf "$TARBALL" package/package.json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const p=JSON.parse(s);console.log(p.name+"@"+p.version)})')"
           # Inline copy of npm-published.sh: this job has no checkout
-          if npm view "$SPEC" version > /dev/null 2> "$RUNNER_TEMP/npm-view.err"; then
+          if pnpm --config.@firefliesai:registry=https://registry.npmjs.org --reporter ndjson view "$SPEC" version > /dev/null 2> "$RUNNER_TEMP/npm-view.err"; then
             echo "$SPEC is already on npm; skipping publish"
             echo "skip=true" >> "$GITHUB_OUTPUT"
-          elif ! grep -q E404 "$RUNNER_TEMP/npm-view.err"; then
+          elif ! grep -Eq '"code":"ERR_PNPM_(FETCH_404|PACKAGE_NOT_FOUND)"' "$RUNNER_TEMP/npm-view.err"; then
             cat "$RUNNER_TEMP/npm-view.err" >&2
             exit 1
           fi
@@ -143,7 +157,7 @@ jobs:
       # is already built; prepublishOnly ran in the build job.
       - name: Publish
         if: steps.npm.outputs.skip != 'true'
-        run: npm publish ./*.tgz --provenance --access public --ignore-scripts
+        run: pnpm publish ./*.tgz --registry https://registry.npmjs.org --provenance --access public --ignore-scripts
 
   github-release:
     name: Create GitHub release

@@ -1,0 +1,11 @@
+glob_matcher: doublestar
+
+pre-commit:
+  parallel: true
+  commands:
+    format:
+      glob: ['{nodes,credentials,tests}/**/*.ts', 'index.ts', 'oxlint.n8n.config.mjs']
+      run: pnpm exec oxfmt --check {staged_files}
+    lint:
+      glob: '**/*.{js,mjs,ts}'
+      run: pnpm exec oxlint --max-warnings=0 {staged_files}
