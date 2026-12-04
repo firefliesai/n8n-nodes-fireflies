@@ -25,7 +25,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: 26.13.1
+          node-version-file: .nvmrc
           package-manager-cache: false
 
       # release.yml publishes every version merged to main with these notes
@@ -33,6 +33,9 @@ jobs:
         run: .github/release-notes/check.sh
 
       - name: Install dependencies
+        env:
+          GTP_TOKEN: ${{ secrets.GTP_TOKEN }}
+          PNPM_CONFIG_NPMRC_AUTH_FILE: .npmrc.auth
         run: pnpm --filter . install --frozen-lockfile
 
       - name: Build
