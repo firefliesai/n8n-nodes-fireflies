@@ -3,11 +3,10 @@
 ## Install and verify
 
 Use the Node.js version pinned in `.nvmrc` and the pnpm version pinned in `package.json`, matching CI.
-Export a `GTP_TOKEN` with read access to Fireflies packages on GitHub Packages,
-then run these commands from the repository root:
+Install uses only public dependencies. Run these commands from the repository root:
 
 ```sh
-PNPM_CONFIG_NPMRC_AUTH_FILE=.npmrc.auth pnpm --filter . install --frozen-lockfile
+pnpm --filter . install --frozen-lockfile
 rm -rf dist
 pnpm run build
 pnpm run typecheck
@@ -21,12 +20,10 @@ pnpm test
 Clean `dist/` first because TypeScript keeps stale files that could make the smoke check pass on old output.
 The build runs TypeScript and Gulp's `build:icons` task. A TypeScript-only build misses the icons.
 There is no `n8n-node-dev` dependency. Generated `dist/` files are ignored; do not commit them.
-`oxlint.config.mts` extends `@firefliesai/shared-libs.oxlint-config`.
+`oxlint.config.mts` includes a resolved copy of the shared Fireflies rules, using built-in Oxlint rules in place of the private plugin.
 `oxlint.n8n.config.mjs` runs upstream n8n rules through Oxlint.
 Do not use the autofix or formatting scripts for verification.
 Tests use mocked requests and a checked-in GraphQL schema, so no API key or running n8n instance is needed.
-Fork PRs without access to the Actions secret cannot install the shared config
-in CI, so their verification jobs cannot complete.
 
 After building, smoke-check the compiled entry points and icon without credentials:
 

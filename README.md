@@ -165,8 +165,7 @@ The node uses API Key authentication to securely connect to the Fireflies.ai API
 
 ## Development
 
-Installing development dependencies requires read access to Fireflies packages
-on GitHub Packages. Check the code with `pnpm run lint` and `pnpm test`.
+Development dependencies are public. Check the code with `pnpm run lint` and `pnpm test`.
 See [AGENTS.md](AGENTS.md) for the full verification steps.
 
 ## Version history

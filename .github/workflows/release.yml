@@ -92,9 +92,6 @@ jobs:
           node-version-file: .nvmrc
 
       - name: Install dependencies
-        env:
-          GTP_TOKEN: ${{ secrets.GTP_TOKEN }}
-          PNPM_CONFIG_NPMRC_AUTH_FILE: .npmrc.auth
         run: pnpm --filter . install --frozen-lockfile
 
       - name: Test
