@@ -2,8 +2,8 @@
 
 ## Install and verify
 
-Use Node.js 26.15.0 and the pnpm version pinned in `package.json`, matching CI.
-Run these commands from the repository root:
+Use the Node.js version pinned in `.nvmrc` and the pnpm version pinned in `package.json`, matching CI.
+Install uses only public dependencies. Run these commands from the repository root:
 
 ```sh
 pnpm --filter . install --frozen-lockfile
@@ -20,10 +20,10 @@ pnpm test
 Clean `dist/` first because TypeScript keeps stale files that could make the smoke check pass on old output.
 The build runs TypeScript and Gulp's `build:icons` task. A TypeScript-only build misses the icons.
 There is no `n8n-node-dev` dependency. Generated `dist/` files are ignored; do not commit them.
-The checks above use only public dependencies. Oxlint rules are defined in
-`.oxlintrc.json`. Do not use the autofix or formatting scripts for verification.
+`oxlint.config.mts` includes a resolved copy of the shared Fireflies rules, using built-in Oxlint rules in place of the private plugin.
+`oxlint.n8n.config.mjs` runs upstream n8n rules through Oxlint.
+Do not use the autofix or formatting scripts for verification.
 Tests use mocked requests and a checked-in GraphQL schema, so no API key or running n8n instance is needed.
-CI runs these checks on every pull request, including forks.
 
 After building, smoke-check the compiled entry points and icon without credentials:
 
