@@ -2,7 +2,7 @@
 
 ## Install and verify
 
-Use Node.js 26.13.1 and the pnpm version pinned in `package.json`, matching CI.
+Use Node.js 26.15.0 and the pnpm version pinned in `package.json`, matching CI.
 Run these commands from the repository root:
 
 ```sh
