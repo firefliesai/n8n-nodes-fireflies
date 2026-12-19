@@ -169,7 +169,7 @@ jobs:
       needs.check.result == 'success' &&
       needs.check.outputs.released == 'false' &&
       (needs.publish.result == 'success' || needs.check.outputs.published == 'true')
-    runs-on: gce-std-arm-2
+    runs-on: gce-spot-arm-2
     permissions:
       # Creates the tag and the release. Only reads files — no install, no build.
       contents: write
