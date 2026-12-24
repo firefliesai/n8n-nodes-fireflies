@@ -1,10 +1,4 @@
-import {
-  IExecuteFunctions,
-  INode,
-  INodeExecutionData,
-  isToolType,
-  NodeOperationError,
-} from 'n8n-workflow';
+import { IExecuteFunctions, INode, INodeExecutionData, NodeOperationError } from 'n8n-workflow';
 import { callGraphQLApi } from '../../transport';
 import {
   confirmUploadMutation,
@@ -25,6 +19,13 @@ import {
  * The API gates both mutations behind direct-upload access, which is not
  * generally available; without it step 1 fails with `forbidden`.
  */
+// n8n-workflow exports isToolType only from 2.6; the package supports older n8n versions
+// (peer "n8n-workflow": "*"), so check the tool-variant naming locally.
+function isToolNodeType(nodeType: string | undefined): boolean {
+  const shortName = nodeType?.split('.').pop();
+  return Boolean(shortName && (shortName.endsWith('Tool') || shortName.startsWith('tool')));
+}
+
 const toolUploadError = (node: INode, index: number) =>
   new NodeOperationError(node, 'Audio → Upload File cannot run as an AI Agent tool', {
     description:
@@ -42,7 +43,7 @@ export async function uploadFile(
       throw toolUploadError(node, index);
     }
 
-    if (isToolType(node.type)) {
+    if (isToolNodeType(node.type)) {
       const item = ef.getInputData()[index];
       if (!item?.binary || Object.keys(item.binary).length === 0) {
         throw toolUploadError(node, index);

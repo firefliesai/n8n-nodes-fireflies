@@ -256,6 +256,31 @@ describe('Upload File (direct upload)', () => {
     expect(httpRequest).not.toHaveBeenCalled();
   });
 
+  it('rejects a tool-variant node type with the lowercase tool prefix and no binary', async () => {
+    const { ef, requests, httpRequest } = harness(
+      { binaryPropertyName: 'data', additionalFields: {} },
+      [],
+      {
+        isToolExecution: false,
+        nodeType: '@firefliesai/n8n-nodes-fireflies.toolFireflies',
+        inputData: [{ json: {} }],
+      },
+    );
+
+    let thrown: unknown;
+    try {
+      await run('audio', 'uploadFile', ef);
+    } catch (error) {
+      thrown = error;
+    }
+
+    expect(thrown).toBeInstanceOf(NodeOperationError);
+    const error = thrown as NodeOperationError;
+    expect(error.message).toBe('Audio → Upload File cannot run as an AI Agent tool');
+    expect(requests).toHaveLength(0);
+    expect(httpRequest).not.toHaveBeenCalled();
+  });
+
   it('still uploads in a tool context that passes the file as binary', async () => {
     const { ef, requests, httpRequest, fileBuffer } = harness(
       { binaryPropertyName: 'data', additionalFields: {} },
