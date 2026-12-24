@@ -1,4 +1,10 @@
-import { IExecuteFunctions, INodeExecutionData, NodeOperationError } from 'n8n-workflow';
+import {
+  IExecuteFunctions,
+  INode,
+  INodeExecutionData,
+  isToolType,
+  NodeOperationError,
+} from 'n8n-workflow';
 import { callGraphQLApi } from '../../transport';
 import {
   confirmUploadMutation,
@@ -19,21 +25,28 @@ import {
  * The API gates both mutations behind direct-upload access, which is not
  * generally available; without it step 1 fails with `forbidden`.
  */
+const toolUploadError = (node: INode, index: number) =>
+  new NodeOperationError(node, 'Audio → Upload File cannot run as an AI Agent tool', {
+    description:
+      "The AI Agent node's tool call passes JSON arguments, not a binary file on the main input. Use Audio → Upload with a public URL, or run the Fireflies node directly with a binary input.",
+    itemIndex: index,
+  });
+
 export async function uploadFile(
   ef: IExecuteFunctions,
   index: number,
 ): Promise<INodeExecutionData> {
   try {
+    const node = ef.getNode();
     if (ef.isToolExecution?.()) {
-      throw new NodeOperationError(
-        ef.getNode(),
-        'Audio → Upload File cannot run as an AI Agent tool',
-        {
-          description:
-            'AI Agent tool calls pass JSON arguments, not a binary file on the main input. Use Audio → Upload with a public URL, or run the Fireflies node directly with a binary input.',
-          itemIndex: index,
-        },
-      );
+      throw toolUploadError(node, index);
+    }
+
+    if (isToolType(node.type)) {
+      const item = ef.getInputData()[index];
+      if (!item?.binary || Object.keys(item.binary).length === 0) {
+        throw toolUploadError(node, index);
+      }
     }
 
     const binaryPropertyName = ef.getNodeParameter('binaryPropertyName', index) as string;
