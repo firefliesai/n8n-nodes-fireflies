@@ -1,4 +1,4 @@
-import { IExecuteFunctions, INodeExecutionData, NodeOperationError } from 'n8n-workflow';
+import { IExecuteFunctions, INode, INodeExecutionData, NodeOperationError } from 'n8n-workflow';
 import { callGraphQLApi } from '../../transport';
 import {
   confirmUploadMutation,
@@ -6,6 +6,20 @@ import {
   handleOperationError,
   toAttendeeInputs,
 } from '../../helpers';
+
+// n8n-workflow exports isToolType only from 2.6; the package supports older n8n versions
+// (peer "n8n-workflow": "*"), so check the tool-variant naming locally.
+function isToolNodeType(nodeType: string | undefined): boolean {
+  const shortName = nodeType?.split('.').pop();
+  return Boolean(shortName && (shortName.endsWith('Tool') || shortName.startsWith('tool')));
+}
+
+const toolUploadError = (node: INode, index: number) =>
+  new NodeOperationError(node, 'Audio → Upload File cannot run as an AI Agent tool', {
+    description:
+      "The AI Agent node's tool call passes JSON arguments, not a binary file on the main input. Use Audio → Upload with a public URL, or run the Fireflies node directly with a binary input.",
+    itemIndex: index,
+  });
 
 /**
  * Direct upload: the three-step flow the API documents for `createUploadUrl`
@@ -24,6 +38,18 @@ export async function uploadFile(
   index: number,
 ): Promise<INodeExecutionData> {
   try {
+    const node = ef.getNode();
+    if (ef.isToolExecution?.()) {
+      throw toolUploadError(node, index);
+    }
+
+    if (isToolNodeType(node.type)) {
+      const item = ef.getInputData()[index];
+      if (!item?.binary || Object.keys(item.binary).length === 0) {
+        throw toolUploadError(node, index);
+      }
+    }
+
     const binaryPropertyName = ef.getNodeParameter('binaryPropertyName', index) as string;
     const additionalFields = ef.getNodeParameter('additionalFields', index, {}) as {
       title?: string;

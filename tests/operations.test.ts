@@ -1,4 +1,5 @@
 import type { IExecuteFunctions, INode } from 'n8n-workflow';
+import { NodeOperationError } from 'n8n-workflow';
 import { describe, expect, it, vi } from 'vitest';
 
 import { resourceOperationsFunctions } from '../nodes/Fireflies/operations';
@@ -16,7 +17,15 @@ const node: INode = {
 const ok = (data: unknown) => ({ statusCode: 200, headers: {}, body: { data } });
 
 /** Execute context that records each GraphQL request and answers from a script. */
-function harness(parameters: Record<string, unknown>, responses: Array<unknown>) {
+function harness(
+  parameters: Record<string, unknown>,
+  responses: Array<unknown>,
+  options: {
+    isToolExecution?: boolean;
+    nodeType?: string;
+    inputData?: Array<{ json: Record<string, unknown>; binary?: Record<string, unknown> }>;
+  } = {},
+) {
   const requests: Array<{ query: string; variables?: Record<string, any> }> = [];
   const httpRequestWithAuthentication = vi.fn(async (_cred: string, options: any) => {
     requests.push(options.body);
@@ -27,14 +36,26 @@ function harness(parameters: Record<string, unknown>, responses: Array<unknown>)
   const binary = { mimeType: 'audio/mpeg', fileName: 'standup.mp3', data: '' };
   const fileBuffer = Buffer.from('fake-audio-bytes');
   const ef = {
-    getNode: () => node,
+    getNode: () => ({ ...node, type: options.nodeType ?? node.type }),
     getNodeParameter: (name: string, _index: number, fallback?: unknown) =>
       name in parameters ? parameters[name] : fallback,
     continueOnFail: () => false,
+    isToolExecution: () => options.isToolExecution ?? false,
+    ...(options.inputData ? { getInputData: () => options.inputData } : {}),
     helpers: {
       httpRequestWithAuthentication,
       httpRequest,
-      assertBinaryData: vi.fn(() => binary),
+      assertBinaryData: vi.fn((itemIndex: number, propertyName: string) => {
+        const item = options.inputData?.[itemIndex];
+        if (item && !item.binary?.[propertyName]) {
+          throw new NodeOperationError(
+            node,
+            `This operation expects the node's input data to contain a binary file '${propertyName}', but none was found [item ${itemIndex}]`,
+            { description: 'Make sure that the previous node outputs a binary file' },
+          );
+        }
+        return binary;
+      }),
       getBinaryDataBuffer: vi.fn(async () => fileBuffer),
     },
   } as unknown as IExecuteFunctions;
@@ -183,6 +204,145 @@ describe('Upload File (direct upload)', () => {
       success: true,
       data: { success: true, meeting_id: 'm-42', message: 'queued' },
     });
+  });
+
+  it('rejects when run as an AI Agent tool, without calling the API', async () => {
+    const { ef, requests, httpRequest } = harness(
+      { binaryPropertyName: 'data', additionalFields: {} },
+      [],
+      { isToolExecution: true },
+    );
+
+    let thrown: unknown;
+    try {
+      await run('audio', 'uploadFile', ef);
+    } catch (error) {
+      thrown = error;
+    }
+
+    expect(thrown).toBeInstanceOf(NodeOperationError);
+    const error = thrown as NodeOperationError;
+    expect(error.message).toBe('Audio → Upload File cannot run as an AI Agent tool');
+    expect(error.description).toContain('JSON arguments');
+    expect(error.description).toContain('Audio → Upload with a public URL');
+    expect(requests).toHaveLength(0);
+    expect(httpRequest).not.toHaveBeenCalled();
+  });
+
+  it('rejects in the AI Agent node 3.x tool context (plain ExecuteContext, no binary)', async () => {
+    const { ef, requests, httpRequest } = harness(
+      { binaryPropertyName: 'data', additionalFields: {} },
+      [],
+      {
+        isToolExecution: false,
+        nodeType: '@firefliesai/n8n-nodes-fireflies.firefliesTool',
+        inputData: [{ json: {} }],
+      },
+    );
+
+    let thrown: unknown;
+    try {
+      await run('audio', 'uploadFile', ef);
+    } catch (error) {
+      thrown = error;
+    }
+
+    expect(thrown).toBeInstanceOf(NodeOperationError);
+    const error = thrown as NodeOperationError;
+    expect(error.message).toBe('Audio → Upload File cannot run as an AI Agent tool');
+    expect(error.description).toContain('JSON arguments');
+    expect(error.description).toContain('Audio → Upload with a public URL');
+    expect(requests).toHaveLength(0);
+    expect(httpRequest).not.toHaveBeenCalled();
+  });
+
+  it('rejects a tool-variant node type with the lowercase tool prefix and no binary', async () => {
+    const { ef, requests, httpRequest } = harness(
+      { binaryPropertyName: 'data', additionalFields: {} },
+      [],
+      {
+        isToolExecution: false,
+        nodeType: '@firefliesai/n8n-nodes-fireflies.toolFireflies',
+        inputData: [{ json: {} }],
+      },
+    );
+
+    let thrown: unknown;
+    try {
+      await run('audio', 'uploadFile', ef);
+    } catch (error) {
+      thrown = error;
+    }
+
+    expect(thrown).toBeInstanceOf(NodeOperationError);
+    const error = thrown as NodeOperationError;
+    expect(error.message).toBe('Audio → Upload File cannot run as an AI Agent tool');
+    expect(requests).toHaveLength(0);
+    expect(httpRequest).not.toHaveBeenCalled();
+  });
+
+  it('still uploads in a tool context that passes the file as binary', async () => {
+    const { ef, requests, httpRequest, fileBuffer } = harness(
+      { binaryPropertyName: 'data', additionalFields: {} },
+      [
+        ok({
+          createUploadUrl: {
+            upload_url: 'https://storage.example.com/signed',
+            meeting_id: 'm-42',
+            expires_at: '2026-10-09T16:00:00.000Z',
+          },
+        }),
+        ok({ confirmUpload: { success: true, meeting_id: 'm-42', message: 'queued' } }),
+      ],
+      {
+        isToolExecution: false,
+        nodeType: '@firefliesai/n8n-nodes-fireflies.firefliesTool',
+        inputData: [
+          {
+            json: {},
+            binary: {
+              data: { mimeType: 'audio/mpeg', fileName: 'standup.mp3', data: '' },
+            },
+          },
+        ],
+      },
+    );
+
+    const item = await run('audio', 'uploadFile', ef);
+
+    expect(requests[0].query).toContain('createUploadUrl(input: $input)');
+    expect(httpRequest).toHaveBeenCalledWith({
+      method: 'PUT',
+      url: 'https://storage.example.com/signed',
+      body: fileBuffer,
+      headers: { 'Content-Type': 'audio/mpeg' },
+    });
+    expect(item.json).toEqual({
+      success: true,
+      data: { success: true, meeting_id: 'm-42', message: 'queued' },
+    });
+  });
+
+  it("keeps n8n's missing-binary error for a regular run with no binary", async () => {
+    const { ef, requests, httpRequest } = harness(
+      { binaryPropertyName: 'data', additionalFields: {} },
+      [],
+      { inputData: [{ json: {} }] },
+    );
+
+    let thrown: unknown;
+    try {
+      await run('audio', 'uploadFile', ef);
+    } catch (error) {
+      thrown = error;
+    }
+
+    expect(thrown).toBeInstanceOf(NodeOperationError);
+    const error = thrown as NodeOperationError;
+    expect(error.message).toContain("binary file 'data'");
+    expect(error.message).not.toBe('Audio → Upload File cannot run as an AI Agent tool');
+    expect(requests).toHaveLength(0);
+    expect(httpRequest).not.toHaveBeenCalled();
   });
 });
 

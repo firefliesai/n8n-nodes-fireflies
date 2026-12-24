@@ -288,17 +288,23 @@ export async function withRateLimitRetry<T>(
   const now = options.now ?? Date.now;
 
   for (let attempt = 0; ; attempt++) {
+    let failure: unknown;
     try {
       return await request();
     } catch (error) {
       const info = getRateLimitInfo(error, now());
-      if (!info) throw error;
-
-      const waitMs = info.retryAfterSeconds * 1000;
-      if (attempt >= maxRetries || waitMs > maxWaitMs) {
-        throw new FirefliesRateLimitError(info, error);
+      if (info) {
+        const waitMs = info.retryAfterSeconds * 1000;
+        if (attempt >= maxRetries || waitMs > maxWaitMs) {
+          failure = new FirefliesRateLimitError(info, error);
+        } else {
+          await sleepFn(waitMs);
+          continue;
+        }
+      } else {
+        failure = error;
       }
-      await sleepFn(waitMs);
     }
+    throw failure;
   }
 }

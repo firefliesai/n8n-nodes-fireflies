@@ -4,10 +4,12 @@ import {
   ICredentialTestRequest,
   INodeProperties,
 } from 'n8n-workflow';
+import type { Icon } from 'n8n-workflow';
 
 export class FirefliesApi implements ICredentialType {
   name = 'firefliesApi';
   displayName = 'Fireflies API';
+  icon: Icon = 'file:../nodes/Fireflies/fireflies.svg';
   documentationUrl = 'https://docs.fireflies.ai';
   properties: INodeProperties[] = [
     {

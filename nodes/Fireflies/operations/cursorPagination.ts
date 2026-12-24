@@ -51,17 +51,7 @@ export async function fetchCursorPages<T>(
         ...(cursor && { cursor }),
       });
     } catch (error) {
-      if (error instanceof FirefliesRateLimitError && items.length > 0) {
-        throw error.withPartialProgress({
-          completed: items as unknown as JsonValue[],
-          rejected: [cursor ?? null],
-          pending: [],
-          summary:
-            `Before the limit was reached, ${items.length} records were fetched over ${page} pages; ` +
-            `continue from cursor ${cursor} (set it as the Cursor filter).`,
-        });
-      }
-      throw error;
+      throw withPageProgress(error, items, page, cursor);
     }
     const result = readPage(data);
     items.push(...result.items);
@@ -79,4 +69,24 @@ export async function fetchCursorPages<T>(
     cursor = result.next_cursor;
   }
   return { items, has_more: true, next_cursor: cursor ?? null, truncated: true };
+}
+
+/** Attach the pages already fetched to a rate-limit error, or return the error unchanged. */
+function withPageProgress(
+  error: unknown,
+  items: unknown[],
+  page: number,
+  cursor: string | undefined,
+): unknown {
+  if (error instanceof FirefliesRateLimitError && items.length > 0) {
+    return error.withPartialProgress({
+      completed: items as unknown as JsonValue[],
+      rejected: [cursor ?? null],
+      pending: [],
+      summary:
+        `Before the limit was reached, ${items.length} records were fetched over ${page} pages; ` +
+        `continue from cursor ${cursor} (set it as the Cursor filter).`,
+    });
+  }
+  return error;
 }

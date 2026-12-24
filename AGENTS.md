@@ -13,6 +13,7 @@ pnpm run typecheck
 pnpm run format:check
 pnpm run lint
 pnpm run lint:n8n
+pnpm run scan:n8n
 pnpm test
 .github/release-notes/check.sh
 ```

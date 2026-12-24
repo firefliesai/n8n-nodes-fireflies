@@ -50,5 +50,8 @@ jobs:
       - name: Lint
         run: pnpm run lint
 
+      - name: Scan for n8n community package issues
+        run: pnpm run scan:n8n
+
       - name: Test
         run: pnpm test

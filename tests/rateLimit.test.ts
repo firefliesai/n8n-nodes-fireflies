@@ -82,6 +82,14 @@ function fakeExecuteFunctions(
     helpers: {
       httpRequestWithAuthentication,
       returnJsonArray: (data: any) => (Array.isArray(data) ? data : [data]),
+      constructExecutionMetaData: (
+        inputData: any[],
+        options: { itemData: { item: number } | Array<{ item: number }> },
+      ) =>
+        inputData.map((item) => ({
+          ...item,
+          pairedItem: Array.isArray(options.itemData) ? options.itemData : [options.itemData],
+        })),
     },
   } as unknown as IExecuteFunctions;
   return { ef, httpRequestWithAuthentication };

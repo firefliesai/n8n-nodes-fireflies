@@ -1,6 +1,6 @@
 {
   "name": "@firefliesai/n8n-nodes-fireflies",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "description": "An n8n integration for the Fireflies.ai API that enables workflow automation with meeting transcripts, analytics, summaries, and other conversation data from Fireflies.ai's AI meeting assistant.",
   "keywords": [
     "n8n-community-node-package",
@@ -29,6 +29,7 @@
     "lint": "oxlint --max-warnings=0 .",
     "lintfix": "oxlint --fix .",
     "lint:n8n": "bash .github/lint-n8n.sh",
+    "scan:n8n": "node .github/scan-community.mjs",
     "test": "vitest run",
     "typecheck": "tsrs -p tsconfig.test.json",
     "prepublishOnly": "pnpm run build && pnpm run lint:n8n"
