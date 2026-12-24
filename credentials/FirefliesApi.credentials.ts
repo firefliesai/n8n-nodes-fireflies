@@ -22,6 +22,17 @@ export class FirefliesApi implements ICredentialType {
       default: '',
       required: true,
     },
+    {
+      displayName: 'Webhook Signing Secret',
+      name: 'webhookSigningSecret',
+      type: 'string',
+      typeOptions: {
+        password: true,
+      },
+      default: '',
+      description:
+        'The signing secret from the Fireflies webhook page; used to verify webhook signatures',
+    },
   ];
   authenticate: IAuthenticateGeneric = {
     type: 'generic',

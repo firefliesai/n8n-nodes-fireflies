@@ -1,13 +1,14 @@
 # n8n-nodes-fireflies
 
-This is an n8n community node. It lets you use Fireflies.ai in your n8n workflows.
+This package provides n8n community nodes for [Fireflies.ai](https://fireflies.ai): the **Fireflies** action node for the Fireflies API and the **Fireflies Trigger** node for Fireflies webhook events.
 
 Fireflies is an AI meeting assistant that automatically records, transcribes, and analyzes your meetings. It integrates with popular video conferencing platforms to help teams capture and search through important meeting content.
 
 [n8n](https://n8n.io/) is a [fair-code licensed](https://docs.n8n.io/reference/license/) workflow automation platform.
 
 [Installation](#installation)  
-[Operations](#operations)
+[Operations](#operations)  
+[Fireflies Trigger](#fireflies-trigger)  
 [Usage](#usage)
 [Credentials](#credentials)  
 [Resources](#resources)  
@@ -106,9 +107,48 @@ The four live-meeting operations need the meeting ID from **Get Active Meetings*
 
 ---
 
+## Fireflies Trigger
+
+The **Fireflies Trigger** node starts a workflow when Fireflies sends a [Webhooks V2](https://docs.fireflies.ai/graphql-api/webhooks-v2) event. It is available from version 2.5.0.
+
+### Setup
+
+1. Add the **Fireflies Trigger** node to your workflow.
+2. Connect a Fireflies API credential. With **Verify Signature** on (the default), the credential also needs the **Webhook Signing Secret** from the Fireflies webhook page.
+3. Activate the workflow, copy its **Production URL**, and paste it on the [Fireflies webhook page](https://app.fireflies.ai/integrations/api/webhook). If you run n8n yourself, the URL must be a public HTTPS URL; configure your instance's `WEBHOOK_URL` accordingly.
+4. On the Fireflies webhook page, choose the same events you selected in the node's **Events** field.
+
+### Events
+
+The node can start on three Webhooks V2 events, all selected by default:
+
+- `meeting.transcribed` — a meeting's transcript is ready
+- `meeting.summarized` — a meeting's summary is ready
+- `meeting.bot_joined` — the Fireflies bot joined a meeting
+
+Each execution outputs one item whose JSON is the event body as received, including extra fields such as `reprocessed_at`. Bodies that are not a Fireflies event, and events you did not select, are answered with `200` and a short "ignored" text, and start no execution. Bodies in the old Webhooks V1 shape (`meetingId`, `eventType`) are also accepted: the node maps them to `meeting.transcribed` with `meeting_id` and, when sent, `client_reference_id`.
+
+A typical next step is **Fireflies → Transcript → Get** with `{{ $json.meeting_id }}` (`meeting_id` is the transcript ID).
+
+### Signature verification
+
+With **Verify Signature** on, the node checks the `X-Hub-Signature` header (`sha256=` followed by the hex HMAC-SHA256 of the raw request body with your **Webhook Signing Secret**) before it trusts the body. A request with a missing or invalid signature is answered with `401 Unauthorized` and starts nothing. Fireflies treats `401` as a final response, so a signing secret that does not match the one typed on the Fireflies webhook page causes every event to be lost. To receive events without signature verification, turn **Verify Signature** off; the credential then only needs the API key.
+
+Fireflies requires a 2xx response within 30 seconds. It retries connection failures, `429` and `5xx`, but any other `4xx` is final: while the workflow is inactive, n8n answers `404` and the event is lost.
+
+### Resends after a meeting changes
+
+When the **Resend when a meeting's notes change** setting is on, Fireflies sends a changed meeting again with a `reprocessed_at` timestamp in milliseconds. Keep the last `reprocessed_at` you processed for each meeting and event. When a payload has a `reprocessed_at` equal to or older than the stored value, ignore it: it is a retry or an out-of-order delivery of a change you already handled. When it is newer, fetch the meeting again and replace your copy.
+
+### Testing in the editor
+
+While the editor is listening for a test event (the **Test URL**), send the test event with **Send Test Event** on the Fireflies webhook page. Fireflies signs test events the same way. An ignored event keeps n8n listening; the test event (`event: "test"`, `meeting_id: "test_00000000"`) starts the run and is output as received. While the workflow is active, test events are answered with `200` and start nothing.
+
+---
+
 ## Usage
 
-The node can also be used as an AI Agent tool: the workflow author chooses the resource and operation (both are `noDataExpression`), and the agent fills only the fields the author marks with `$fromAI`. Audio → Upload File needs a binary file from the main input; the AI Agent node and MCP Server Trigger pass JSON tool arguments only, so use Audio → Upload with a public URL when running as a tool.
+The **Fireflies** node can also be used as an AI Agent tool: the workflow author chooses the resource and operation (both are `noDataExpression`), and the agent fills only the fields the author marks with `$fromAI`. Audio → Upload File needs a binary file from the main input; the AI Agent node and MCP Server Trigger pass JSON tool arguments only, so use Audio → Upload with a public URL when running as a tool.
 
 ### Fetching and Chaining Transcripts
 
@@ -151,14 +191,14 @@ The Fireflies API enforces per-plan request limits (per minute, and per day on F
 
 ## Credentials
 
-To use the Fireflies node, you need to authenticate with your Fireflies API key.
+To use the Fireflies nodes, you need to authenticate with your Fireflies API key.
 
 1. Log in to your [Fireflies.ai](https://fireflies.ai) account
 2. Go to Settings > Developer Settings
 3. Generate or copy your existing API key
-4. Use this API key in your n8n credentials for the Fireflies node
+4. Use this API key in your n8n credentials for the Fireflies nodes
 
-The node uses API Key authentication to securely connect to the Fireflies.ai API.
+The **Fireflies** node uses API Key authentication to securely connect to the Fireflies.ai API. The credential also has an optional **Webhook Signing Secret** field, used by the **Fireflies Trigger** to verify signatures. Credentials saved without it keep working with the **Fireflies** node and with the trigger when **Verify Signature** is off.
 
 ## Resources
 
