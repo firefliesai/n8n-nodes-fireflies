@@ -7,18 +7,6 @@ import {
   toAttendeeInputs,
 } from '../../helpers';
 
-/**
- * Direct upload: the three-step flow the API documents for `createUploadUrl`
- * and `confirmUpload`, done in one operation so a workflow can hand the node a
- * binary property instead of a public URL.
- *
- *   1. createUploadUrl -> a pre-signed URL and the meeting id
- *   2. PUT the file bytes to that URL (no Fireflies credentials: the URL is signed)
- *   3. confirmUpload -> transcription is queued
- *
- * The API gates both mutations behind direct-upload access, which is not
- * generally available; without it step 1 fails with `forbidden`.
- */
 // n8n-workflow exports isToolType only from 2.6; the package supports older n8n versions
 // (peer "n8n-workflow": "*"), so check the tool-variant naming locally.
 function isToolNodeType(nodeType: string | undefined): boolean {
@@ -33,6 +21,18 @@ const toolUploadError = (node: INode, index: number) =>
     itemIndex: index,
   });
 
+/**
+ * Direct upload: the three-step flow the API documents for `createUploadUrl`
+ * and `confirmUpload`, done in one operation so a workflow can hand the node a
+ * binary property instead of a public URL.
+ *
+ *   1. createUploadUrl -> a pre-signed URL and the meeting id
+ *   2. PUT the file bytes to that URL (no Fireflies credentials: the URL is signed)
+ *   3. confirmUpload -> transcription is queued
+ *
+ * The API gates both mutations behind direct-upload access, which is not
+ * generally available; without it step 1 fails with `forbidden`.
+ */
 export async function uploadFile(
   ef: IExecuteFunctions,
   index: number,
