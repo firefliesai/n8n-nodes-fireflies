@@ -22,7 +22,7 @@ jobs:
     name: Check what needs releasing
     # A dispatch runs on whatever ref it names; only main may publish
     if: github.ref == 'refs/heads/main'
-    runs-on: gce-spot-arm-2
+    runs-on: ubuntu-latest
     permissions:
       contents: read
     outputs:
@@ -73,7 +73,7 @@ jobs:
     name: Build package
     needs: check
     if: needs.check.outputs.published == 'false'
-    runs-on: gce-spot-arm-2
+    runs-on: ubuntu-latest
     permissions:
       # Read-only checkout; no OIDC here so dependency install and build
       # scripts never run in a job that can mint a publish token
@@ -114,6 +114,8 @@ jobs:
     name: Publish to npm with provenance
     needs: [check, build]
     # npm trusted publishing and provenance require a GitHub-hosted runner.
+    # Every job in this public repo must stay on GitHub-hosted runners:
+    # self-hosted runners never picked them up.
     runs-on: ubuntu-latest
     permissions:
       # Required for trusted publishing and provenance (Sigstore via GitHub
@@ -169,7 +171,7 @@ jobs:
       needs.check.result == 'success' &&
       needs.check.outputs.released == 'false' &&
       (needs.publish.result == 'success' || needs.check.outputs.published == 'true')
-    runs-on: gce-spot-arm-2
+    runs-on: ubuntu-latest
     permissions:
       # Creates the tag and the release. Only reads files — no install, no build.
       contents: write

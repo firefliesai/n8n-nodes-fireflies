@@ -10,8 +10,7 @@ permissions: {}
 jobs:
   test:
     name: Build, lint and test
-    # Keep untrusted pull-request code off self-hosted runners in this public repo.
-    runs-on: ${{ github.event_name == 'push' && 'gce-spot-arm-2' || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     permissions:
       contents: read
     steps:
