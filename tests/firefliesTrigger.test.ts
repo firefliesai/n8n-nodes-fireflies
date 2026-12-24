@@ -258,6 +258,73 @@ describe('Fireflies Trigger event filtering', () => {
     expect(result).toEqual({ webhookResponse: 'Event ignored' });
   });
 
+  it('maps an old V1 summarized body to meeting.summarized', async () => {
+    const body = {
+      meetingId: 'v1s',
+      eventType: 'meeting.summarized',
+      clientReferenceId: 'ref-3',
+    };
+    const { context } = webhookHarness({ body, events: ['meeting.summarized'] });
+
+    const result = await runWebhook(context);
+
+    expect(result).toEqual({
+      workflowData: [
+        [
+          {
+            json: {
+              event: 'meeting.summarized',
+              meeting_id: 'v1s',
+              client_reference_id: 'ref-3',
+            },
+          },
+        ],
+      ],
+    });
+  });
+
+  it('maps an old V1 bot-joined body to meeting.bot_joined', async () => {
+    const body = { meetingId: 'v1b', eventType: 'meeting.bot_joined' };
+    const { context } = webhookHarness({ body });
+
+    const result = await runWebhook(context);
+
+    expect(result).toEqual({
+      workflowData: [[{ json: { event: 'meeting.bot_joined', meeting_id: 'v1b' } }]],
+    });
+  });
+
+  it('maps an old V1 body that already carries meeting.transcribed', async () => {
+    const body = { meetingId: 'v1t', eventType: 'meeting.transcribed' };
+    const { context } = webhookHarness({ body });
+
+    const result = await runWebhook(context);
+
+    expect(result).toEqual({
+      workflowData: [[{ json: { event: 'meeting.transcribed', meeting_id: 'v1t' } }]],
+    });
+  });
+
+  it('ignores an old V1 summarized body when only meeting.transcribed is selected', async () => {
+    const body = { meetingId: 'v1s', eventType: 'meeting.summarized' };
+    const { context } = webhookHarness({ body, events: ['meeting.transcribed'] });
+
+    const result = await runWebhook(context);
+
+    expect(result).toEqual({ webhookResponse: 'Event ignored' });
+    expect(result.workflowData).toBeUndefined();
+  });
+
+  it('ignores an old V1 body with an unknown eventType', async () => {
+    const body = { meetingId: 'v1x', eventType: 'Some other event' };
+    const { context } = webhookHarness({ body });
+
+    const result = await runWebhook(context);
+
+    expect(result).toEqual({ webhookResponse: 'Event ignored' });
+    expect(result.workflowData).toBeUndefined();
+  });
+
   it('outputs the test event while listening in manual mode', async () => {
     const body = { event: 'test', timestamp: 1700000000000, meeting_id: 'test_00000000' };
     const { context } = webhookHarness({ body, mode: 'manual' });

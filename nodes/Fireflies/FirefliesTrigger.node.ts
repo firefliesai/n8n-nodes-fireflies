@@ -177,7 +177,8 @@ export class FirefliesTrigger implements INodeType {
 
     if (isLegacyBody(body)) {
       const mapped: Record<string, unknown> = {
-        event: 'meeting.transcribed',
+        event:
+          body.eventType === 'Transcription completed' ? 'meeting.transcribed' : body.eventType,
         meeting_id: body.meetingId,
       };
       if (typeof body.clientReferenceId === 'string') {

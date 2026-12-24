@@ -114,7 +114,7 @@ The **Fireflies Trigger** node starts a workflow when Fireflies sends a [Webhook
 ### Setup
 
 1. Add the **Fireflies Trigger** node to your workflow.
-2. Connect a Fireflies API credential. With **Verify Signature** on (the default), the credential also needs the **Webhook Signing Secret** from the Fireflies webhook page.
+2. With **Verify Signature** on (the default), connect a Fireflies API credential that includes the **Webhook Signing Secret** from the Fireflies webhook page. With **Verify Signature** off, the trigger needs no credential: the credential field is hidden and the workflow activates without one.
 3. Activate the workflow, copy its **Production URL**, and paste it on the [Fireflies webhook page](https://app.fireflies.ai/integrations/api/webhook). If you run n8n yourself, the URL must be a public HTTPS URL; configure your instance's `WEBHOOK_URL` accordingly.
 4. On the Fireflies webhook page, choose the same events you selected in the node's **Events** field.
 
@@ -126,23 +126,23 @@ The node can start on three Webhooks V2 events, all selected by default:
 - `meeting.summarized` — a meeting's summary is ready
 - `meeting.bot_joined` — the Fireflies bot joined a meeting
 
-Each execution outputs one item whose JSON is the event body as received, including extra fields such as `reprocessed_at`. Bodies that are not a Fireflies event, and events you did not select, are answered with `200` and a short "ignored" text, and start no execution. Bodies in the old Webhooks V1 shape (`meetingId`, `eventType`) are also accepted: the node maps them to `meeting.transcribed` with `meeting_id` and, when sent, `client_reference_id`.
+For a Webhooks V2 body, each execution outputs one item whose JSON is the event body as received, including extra fields such as `reprocessed_at`. After the signature check passes, bodies that are not a Fireflies event and events you did not select are answered with `200` and a short "ignored" text, and start no execution; a bad signature is answered with `401`, and a body n8n cannot parse gets a `4xx` before the node runs (see [Signature verification](#signature-verification)). Bodies in the old Webhooks V1 shape (`meetingId`, `eventType`) are also accepted: the node maps `meetingId` to `meeting_id` and, when sent, `clientReferenceId` to `client_reference_id`. An `eventType` of "Transcription completed" maps to `meeting.transcribed`; any other `eventType` is used as the event name as sent (for example `meeting.summarized`). The mapped event then goes through the same event check and **Events** selection as a V2 body.
 
 A typical next step is **Fireflies → Transcript → Get** with `{{ $json.meeting_id }}` (`meeting_id` is the transcript ID).
 
 ### Signature verification
 
-With **Verify Signature** on, the node checks the `X-Hub-Signature` header (`sha256=` followed by the hex HMAC-SHA256 of the raw request body with your **Webhook Signing Secret**) before it trusts the body. A request with a missing or invalid signature is answered with `401 Unauthorized` and starts nothing. Fireflies treats `401` as a final response, so a signing secret that does not match the one typed on the Fireflies webhook page causes every event to be lost. To receive events without signature verification, turn **Verify Signature** off; the credential then only needs the API key.
+With **Verify Signature** on, the node checks the `X-Hub-Signature` header (`sha256=` followed by the hex HMAC-SHA256 of the raw request body with your **Webhook Signing Secret**) before it trusts the body. A request with a missing or invalid signature is answered with `401 Unauthorized` and starts nothing. A body that n8n cannot parse is refused by n8n before the node runs: `422` for bad JSON, and `400` for bad multipart on n8n 2.50.19 and 3.7.5. Fireflies treats `401` as a final response, so a signing secret that does not match the one typed on the Fireflies webhook page causes every event to be lost. To receive events without signature verification, turn **Verify Signature** off. The trigger then needs no credential at all: the credential field is hidden and the workflow activates without one.
 
 Fireflies requires a 2xx response within 30 seconds. It retries connection failures, `429` and `5xx`, but any other `4xx` is final: while the workflow is inactive, n8n answers `404` and the event is lost.
 
 ### Resends after a meeting changes
 
-When the **Resend when a meeting's notes change** setting is on, Fireflies sends a changed meeting again with a `reprocessed_at` timestamp in milliseconds. Keep the last `reprocessed_at` you processed for each meeting and event. When a payload has a `reprocessed_at` equal to or older than the stored value, ignore it: it is a retry or an out-of-order delivery of a change you already handled. When it is newer, fetch the meeting again and replace your copy.
+When the **Resend when a meeting's notes change** setting is on, Fireflies sends a changed meeting again with a `reprocessed_at` timestamp in milliseconds. Setups migrated from Webhooks V1 keep the old body format and send no `reprocessed_at`, so this applies only to V2-format deliveries. Keep the last `reprocessed_at` you processed for each meeting and event. When a payload has a `reprocessed_at` equal to or older than the stored value, ignore it: it is a retry or an out-of-order delivery of a change you already handled. When it is newer, fetch the meeting again and replace your copy.
 
 ### Testing in the editor
 
-While the editor is listening for a test event (the **Test URL**), send the test event with **Send Test Event** on the Fireflies webhook page. Fireflies signs test events the same way. An ignored event keeps n8n listening; the test event (`event: "test"`, `meeting_id: "test_00000000"`) starts the run and is output as received. While the workflow is active, test events are answered with `200` and start nothing.
+While the editor is listening for a test event (the **Test URL**), send the test event with **Send Test Event** on the Fireflies webhook page. Fireflies signs test events the same way. An ignored event keeps n8n listening; the test event (`event: "test"`, `meeting_id: "test_00000000"`) is output and starts the run. On the Production URL while the workflow is active, test events are answered with `200` and start nothing.
 
 ---
 
@@ -191,7 +191,7 @@ The Fireflies API enforces per-plan request limits (per minute, and per day on F
 
 ## Credentials
 
-To use the Fireflies nodes, you need to authenticate with your Fireflies API key.
+To use the **Fireflies** node, you need to authenticate with your Fireflies API key. The **Fireflies Trigger** needs a credential only when **Verify Signature** is on; with it off, no credential is needed.
 
 1. Log in to your [Fireflies.ai](https://fireflies.ai) account
 2. Go to Settings > Developer Settings
