@@ -19,7 +19,7 @@ Follow the [installation guide](https://docs.n8n.io/integrations/community-nodes
 
 ## Operations
 
-The **Fireflies** node supports 12 resources and 42 operations, covering every query and mutation of the public API, via the [Fireflies.ai API](https://docs.fireflies.ai).
+The **Fireflies** node supports 12 resources and 42 operations via the [Fireflies.ai API](https://docs.fireflies.ai).
 
 ### AI App
 
@@ -108,6 +108,8 @@ The four live-meeting operations need the meeting ID from **Get Active Meetings*
 
 ## Usage
 
+The node can also be used as an AI Agent tool: the workflow author chooses the resource and operation (both are `noDataExpression`), and the agent fills only the fields the author marks with `$fromAI`.
+
 ### Fetching and Chaining Transcripts
 
 The **Get List** operation under Transcript retrieves a paginated list of meetings based on optional filters:
@@ -169,6 +171,13 @@ Development dependencies are public. Check the code with `pnpm run lint` and `pn
 See [AGENTS.md](AGENTS.md) for the full verification steps.
 
 ## Version history
+
+### 2.4.0
+
+- 🤖 **Usable as an AI Agent tool**: the workflow author chooses the resource and operation, and the agent fills only the fields marked with `$fromAI`
+- 🔗 **Results link to the right input item**: each output item records the input item that produced it, so multiple inputs keep their results paired correctly
+- ⚠️ **Errors name the item**: failures, including HTTP, rate-limit and GraphQL errors, now report which input item they occurred on
+- 🎨 **Credential icon**: the Fireflies API credential now shows the Fireflies icon in the n8n editor
 
 ### 2.3.0
 

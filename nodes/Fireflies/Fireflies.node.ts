@@ -1,5 +1,6 @@
 import {
   IExecuteFunctions,
+  INode,
   INodeExecutionData,
   INodeType,
   INodeTypeDescription,
@@ -11,6 +12,14 @@ import { firefliesNodeProperties } from './resources';
 import { resourceOperationsFunctions } from './operations';
 import { buildSkippedRateLimitItem, isRateLimitErrorItem } from './helpers/errors';
 
+function toNodeApiError(node: INode, error: any, itemIndex: number): NodeApiError {
+  if (error instanceof NodeApiError) {
+    error.context.itemIndex = itemIndex;
+    return error;
+  }
+  return new NodeApiError(node, error, { itemIndex });
+}
+
 export class Fireflies implements INodeType {
   description: INodeTypeDescription = {
     displayName: 'Fireflies',
@@ -20,6 +29,7 @@ export class Fireflies implements INodeType {
     version: 1,
     subtitle: '={{$parameter["operation"]}}',
     description: 'Interact with the Fireflies.ai API',
+    usableAsTool: true,
     defaults: {
       name: 'Fireflies',
     },
@@ -65,15 +75,22 @@ export class Fireflies implements INodeType {
           });
           continue;
         }
-        throw new NodeApiError(this.getNode(), {
-          message: 'Operation not supported',
-          description: `The operation "${operation}" for resource "${resource}" is not supported!`,
-        });
+        throw new NodeApiError(
+          this.getNode(),
+          {
+            message: 'Operation not supported',
+            description: `The operation "${operation}" for resource "${resource}" is not supported!`,
+          },
+          { itemIndex: i },
+        );
       }
 
       try {
         const responseData = await fn(this, i);
-        const outputItems = this.helpers.returnJsonArray(responseData);
+        const outputItems = this.helpers.constructExecutionMetaData(
+          this.helpers.returnJsonArray(responseData),
+          { itemData: { item: i } },
+        );
         returnData.push(...outputItems);
         rateLimited = outputItems.find(isRateLimitErrorItem);
       } catch (error) {
@@ -81,7 +98,7 @@ export class Fireflies implements INodeType {
           returnData.push({ json: { error: error.message }, pairedItem: i });
           continue;
         }
-        throw new NodeApiError(this.getNode(), error, { itemIndex: i });
+        throw toNodeApiError(this.getNode(), error, i);
       }
     }
 
