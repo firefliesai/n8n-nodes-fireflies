@@ -177,7 +177,7 @@ See [AGENTS.md](AGENTS.md) for the full verification steps.
 - 🤖 **Usable as an AI Agent tool**: the workflow author chooses the resource and operation, and the agent fills only the fields marked with `$fromAI`
 - 🔗 **Results link to the right input item**: each output item records the input item that produced it, so multiple inputs keep their results paired correctly
 - ⚠️ **Errors name the item**: failures, including HTTP, rate-limit and GraphQL errors, now report which input item they occurred on
-- 🎨 **Credential icon**: the Fireflies API credential now shows the Fireflies icon in the n8n editor
+- 🎨 **Credential icon**: the Fireflies API credential now declares its own Fireflies icon, as n8n's community-package scanner requires
 
 ### 2.3.0
 

@@ -90,11 +90,9 @@ function main() {
   const scratch = mkdtempSync(path.join(tmpdir(), 'fireflies-n8n-scan-'));
   const reportPath = path.join(scratch, 'report.json');
   try {
+    // The scan runs under the workspace's 24-hour minimumReleaseAge.
     const result = spawnSync('pnpm', ['dlx', SCANNER, '.', '--output', reportPath], {
       stdio: 'inherit',
-      // The scanner is a pinned CLI tool, not a package dependency: a fresh
-      // release must not wait out the workspace's 24-hour minimumReleaseAge.
-      env: { ...process.env, PNPM_CONFIG_MINIMUM_RELEASE_AGE: '0' },
     });
     if (result.error) {
       console.error(`Could not start the n8n scanner: ${result.error.message}`);
