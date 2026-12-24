@@ -1,4 +1,5 @@
 import type { IExecuteFunctions, INode } from 'n8n-workflow';
+import { NodeOperationError } from 'n8n-workflow';
 import { describe, expect, it, vi } from 'vitest';
 
 import { resourceOperationsFunctions } from '../nodes/Fireflies/operations';
@@ -16,7 +17,11 @@ const node: INode = {
 const ok = (data: unknown) => ({ statusCode: 200, headers: {}, body: { data } });
 
 /** Execute context that records each GraphQL request and answers from a script. */
-function harness(parameters: Record<string, unknown>, responses: Array<unknown>) {
+function harness(
+  parameters: Record<string, unknown>,
+  responses: Array<unknown>,
+  options: { isToolExecution?: boolean } = {},
+) {
   const requests: Array<{ query: string; variables?: Record<string, any> }> = [];
   const httpRequestWithAuthentication = vi.fn(async (_cred: string, options: any) => {
     requests.push(options.body);
@@ -31,6 +36,7 @@ function harness(parameters: Record<string, unknown>, responses: Array<unknown>)
     getNodeParameter: (name: string, _index: number, fallback?: unknown) =>
       name in parameters ? parameters[name] : fallback,
     continueOnFail: () => false,
+    isToolExecution: () => options.isToolExecution ?? false,
     helpers: {
       httpRequestWithAuthentication,
       httpRequest,
@@ -183,6 +189,29 @@ describe('Upload File (direct upload)', () => {
       success: true,
       data: { success: true, meeting_id: 'm-42', message: 'queued' },
     });
+  });
+
+  it('rejects when run as an AI Agent tool, without calling the API', async () => {
+    const { ef, requests, httpRequest } = harness(
+      { binaryPropertyName: 'data', additionalFields: {} },
+      [],
+      { isToolExecution: true },
+    );
+
+    let thrown: unknown;
+    try {
+      await run('audio', 'uploadFile', ef);
+    } catch (error) {
+      thrown = error;
+    }
+
+    expect(thrown).toBeInstanceOf(NodeOperationError);
+    const error = thrown as NodeOperationError;
+    expect(error.message).toBe('Audio → Upload File cannot run as an AI Agent tool');
+    expect(error.description).toContain('JSON arguments');
+    expect(error.description).toContain('Audio → Upload with a public URL');
+    expect(requests).toHaveLength(0);
+    expect(httpRequest).not.toHaveBeenCalled();
   });
 });
 

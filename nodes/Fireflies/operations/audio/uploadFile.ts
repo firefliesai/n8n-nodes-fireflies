@@ -24,6 +24,18 @@ export async function uploadFile(
   index: number,
 ): Promise<INodeExecutionData> {
   try {
+    if (ef.isToolExecution?.()) {
+      throw new NodeOperationError(
+        ef.getNode(),
+        'Audio → Upload File cannot run as an AI Agent tool',
+        {
+          description:
+            'AI Agent tool calls pass JSON arguments, not a binary file on the main input. Use Audio → Upload with a public URL, or run the Fireflies node directly with a binary input.',
+          itemIndex: index,
+        },
+      );
+    }
+
     const binaryPropertyName = ef.getNodeParameter('binaryPropertyName', index) as string;
     const additionalFields = ef.getNodeParameter('additionalFields', index, {}) as {
       title?: string;

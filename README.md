@@ -108,7 +108,7 @@ The four live-meeting operations need the meeting ID from **Get Active Meetings*
 
 ## Usage
 
-The node can also be used as an AI Agent tool: the workflow author chooses the resource and operation (both are `noDataExpression`), and the agent fills only the fields the author marks with `$fromAI`.
+The node can also be used as an AI Agent tool: the workflow author chooses the resource and operation (both are `noDataExpression`), and the agent fills only the fields the author marks with `$fromAI`. Audio → Upload File needs a binary file from the main input, which AI Agent tools do not receive; use Audio → Upload with a public URL when running as a tool.
 
 ### Fetching and Chaining Transcripts
 
