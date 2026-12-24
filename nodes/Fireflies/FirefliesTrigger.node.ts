@@ -11,7 +11,30 @@ import {
 
 import { verifyWebhookSignature } from './helpers/webhookSignature';
 
-const WEBHOOK_EVENTS = new Set(['meeting.transcribed', 'meeting.summarized', 'meeting.bot_joined']);
+interface FirefliesEventOption {
+  name: string;
+  value: string;
+  description: string;
+}
+
+const EVENT_OPTIONS: FirefliesEventOption[] = [
+  {
+    name: 'Bot Joined',
+    value: 'meeting.bot_joined',
+    description: 'When the Fireflies bot joins a meeting',
+  },
+  {
+    name: 'Meeting Summarized',
+    value: 'meeting.summarized',
+    description: 'When a meeting summary is ready',
+  },
+  {
+    name: 'Meeting Transcribed',
+    value: 'meeting.transcribed',
+    description: 'When a meeting transcript is ready',
+  },
+];
+const WEBHOOK_EVENTS = new Set(EVENT_OPTIONS.map((option) => option.value));
 const IGNORED_EVENT_RESPONSE = 'Event ignored';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -37,7 +60,11 @@ function getRawBody(req: ReturnType<IWebhookFunctions['getRequestObject']>): Buf
   return undefined;
 }
 
-function getSecret(credential: { webhookSigningSecret?: unknown } | undefined): string {
+interface FirefliesCredentials {
+  webhookSigningSecret?: unknown;
+}
+
+function getSecret(credential: FirefliesCredentials | undefined): string {
   const { webhookSigningSecret } = credential ?? {};
   return typeof webhookSigningSecret === 'string' ? webhookSigningSecret : '';
 }
@@ -90,23 +117,7 @@ export class FirefliesTrigger implements INodeType {
         required: true,
         default: ['meeting.transcribed', 'meeting.summarized', 'meeting.bot_joined'],
         description: 'The Fireflies events that start the workflow',
-        options: [
-          {
-            name: 'Bot Joined',
-            value: 'meeting.bot_joined',
-            description: 'When the Fireflies bot joins a meeting',
-          },
-          {
-            name: 'Meeting Summarized',
-            value: 'meeting.summarized',
-            description: 'When a meeting summary is ready',
-          },
-          {
-            name: 'Meeting Transcribed',
-            value: 'meeting.transcribed',
-            description: 'When a meeting transcript is ready',
-          },
-        ],
+        options: EVENT_OPTIONS,
       },
       {
         displayName: 'Verify Signature',
@@ -127,9 +138,7 @@ export class FirefliesTrigger implements INodeType {
       async create(this: IHookFunctions): Promise<boolean> {
         const verifySignature = this.getNodeParameter('verifySignature', true) as boolean;
         if (verifySignature) {
-          const credential = await this.getCredentials<{ webhookSigningSecret?: unknown }>(
-            'firefliesApi',
-          );
+          const credential = await this.getCredentials<FirefliesCredentials>('firefliesApi');
           if (!getSecret(credential)) {
             throw new NodeOperationError(
               this.getNode(),
@@ -152,9 +161,7 @@ export class FirefliesTrigger implements INodeType {
   async webhook(this: IWebhookFunctions): Promise<IWebhookResponseData> {
     const verifySignature = this.getNodeParameter('verifySignature', true) as boolean;
     if (verifySignature) {
-      const credential = await this.getCredentials<{ webhookSigningSecret?: unknown }>(
-        'firefliesApi',
-      );
+      const credential = await this.getCredentials<FirefliesCredentials>('firefliesApi');
       const req = this.getRequestObject();
       const rawBody = getRawBody(req);
       const signature = req.header('x-hub-signature');

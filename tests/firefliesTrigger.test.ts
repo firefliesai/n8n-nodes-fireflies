@@ -41,7 +41,7 @@ function webhookHarness(options: WebhookOptions) {
   const signature = options.signature === undefined ? sign(rawBody ?? '') : options.signature;
   const secret = options.secret === undefined ? SECRET : options.secret;
 
-  const response = { statusCode: 0, body: undefined as unknown, ended: false };
+  const response = { statusCode: 0, body: undefined as unknown };
   const res = {
     status(code: number) {
       response.statusCode = code;
@@ -52,7 +52,6 @@ function webhookHarness(options: WebhookOptions) {
       return res;
     },
     end() {
-      response.ended = true;
       return res;
     },
   };
@@ -352,16 +351,13 @@ describe('Fireflies Trigger webhook methods', () => {
   ])('create throws a clear error with verification on and %s', async (_name, credential) => {
     const { context } = hookHarness({ credential });
 
-    let error: unknown;
-    try {
-      await webhookMethods.create.call(context);
-    } catch (caught) {
-      error = caught;
-    }
+    const pending = webhookMethods.create.call(context);
 
-    expect(error).toBeInstanceOf(NodeOperationError);
-    expect((error as NodeOperationError).message).toContain('Webhook Signing Secret');
-    expect((error as NodeOperationError).description).toContain('Verify Signature');
+    await expect(pending).rejects.toBeInstanceOf(NodeOperationError);
+    await expect(pending).rejects.toMatchObject({
+      message: expect.stringContaining('Webhook Signing Secret'),
+      description: expect.stringContaining('Verify Signature'),
+    });
   });
 });
 
