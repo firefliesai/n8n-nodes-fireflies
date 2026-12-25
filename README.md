@@ -136,7 +136,7 @@ With **Verify Signature** on, the node checks the `X-Hub-Signature` header (`sha
 
 Fireflies requires a 2xx response within 30 seconds. It retries connection failures, `429` and `5xx`, but any other `4xx` is final: while the workflow is inactive, n8n answers `404` and the event is lost.
 
-A webhook URL given per upload in **Audio** → **Upload Audio** (the **Webhook** field) is signed only when a signing secret is saved on the [Fireflies webhook page](https://app.fireflies.ai/integrations/api/webhook). Fireflies merges that URL over your saved webhook setup without changing its signing secret. Without a saved signing secret the delivery is unsigned: with **Verify Signature** on it gets `401`, and the event is lost. For this use, either save the webhook with a **Signing Secret** on the Fireflies webhook page, or turn **Verify Signature** off. A Webhooks V1 setup that was not saved there again is signed with the old developer-settings secret while that old webhook is on.
+A webhook URL given per upload in **Audio** → **Upload Audio** (the **Webhook** field) is signed only when a signing secret is saved on the [Fireflies webhook page](https://app.fireflies.ai/integrations/api/webhook), or, for a Webhooks V1 setup not saved there again, with the old developer-settings secret while that old webhook is on. Fireflies merges that URL over your saved webhook setup without changing its signing secret. Without a signing secret the delivery is unsigned: with **Verify Signature** on it gets `401`, and the event is lost. For this use, either save the webhook with a **Signing Secret** on the Fireflies webhook page, or turn **Verify Signature** off.
 
 ### Resends after a meeting changes
 
