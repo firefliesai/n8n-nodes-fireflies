@@ -135,7 +135,7 @@ Older V1 webhooks also work. The node renames their fields to match V2.
 
 ### Signature verification
 
-**Verify Signature** is on by default. With it on and the workflow active, an unsigned request, or one signed with a different secret, gets a `401` and does not start the workflow; a body n8n cannot parse is refused before the node.
+**Verify Signature** is on by default. With it on, an active workflow starts only for a request signed with the secret in the credential.
 
 If the credential has no signing secret, the trigger cannot start listening, although newer n8n versions may still show the workflow as active. Add the secret, then activate or publish the workflow again.
 
