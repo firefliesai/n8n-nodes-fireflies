@@ -1,14 +1,16 @@
 # n8n-nodes-fireflies
 
-This is an n8n community node. It lets you use Fireflies.ai in your n8n workflows.
+This package adds two [n8n](https://n8n.io/) community nodes for [Fireflies.ai](https://fireflies.ai), an AI meeting assistant that records, transcribes and summarizes meetings:
 
-Fireflies is an AI meeting assistant that automatically records, transcribes, and analyzes your meetings. It integrates with popular video conferencing platforms to help teams capture and search through important meeting content.
+- **Fireflies** reads and manages your Fireflies data
+- **Fireflies Trigger** starts a workflow when something happens in a meeting
 
-[n8n](https://n8n.io/) is a [fair-code licensed](https://docs.n8n.io/reference/license/) workflow automation platform.
+n8n is a [fair-code licensed](https://docs.n8n.io/reference/license/) workflow automation platform.
 
 [Installation](#installation)  
-[Operations](#operations)
-[Usage](#usage)
+[Operations](#operations)  
+[Fireflies Trigger](#fireflies-trigger)  
+[Usage](#usage)  
 [Credentials](#credentials)  
 [Resources](#resources)  
 [Version history](#version-history)
@@ -106,59 +108,89 @@ The four live-meeting operations need the meeting ID from **Get Active Meetings*
 
 ---
 
+## Fireflies Trigger
+
+Starts a workflow when Fireflies sends a [Webhooks V2](https://docs.fireflies.ai/graphql-api/webhooks-v2) event. Available from version 2.5.0.
+
+### Setup
+
+1. Add the **Fireflies Trigger** node to a workflow.
+2. Choose a signing secret and save it as the **Webhook Signing Secret** in your Fireflies API credential.
+3. Activate the workflow and copy the node's **Production URL**.
+4. On the [Fireflies webhook page](https://app.fireflies.ai/integrations/api/webhook), paste the URL, enter the same signing secret, choose your events and save.
+
+If you host n8n yourself, the URL must be public and use HTTPS. Set `WEBHOOK_URL` if n8n shows a local address.
+
+### Events
+
+By default, every event you choose on the Fireflies webhook page starts the workflow, including events Fireflies adds later. To limit a workflow to certain events, select them in the **Events** field:
+
+- `meeting.transcribed`: the transcript is ready
+- `meeting.summarized`: the summary is ready
+- `meeting.bot_joined`: the Fireflies bot joined the meeting
+
+The node outputs a V2 event as Fireflies sent it. To fetch the meeting, use **Transcript → Get** with `{{ $json.meeting_id }}`.
+
+Older V1 webhooks also work. The node renames their fields to match V2.
+
+### Signature verification
+
+**Verify Signature** is on by default. With it on, the trigger outputs only for a request signed with the secret in the credential.
+
+With **Verify Signature** on, if the credential has no signing secret, nothing starts, even if n8n shows the workflow as active. Add the secret, then activate or publish the workflow again.
+
+You can turn **Verify Signature** off to run without a credential. Anyone who knows the URL can then start the workflow.
+
+A webhook URL set on a single **Upload Audio** request is signed with the signing secret saved on the Fireflies webhook page. Without one, the request is unsigned, and the trigger rejects it while **Verify Signature** is on.
+
+### Missed events
+
+Fireflies retries after connection errors, `429` and `5xx` responses. It does not retry after other `4xx` responses, so events are lost while the workflow is inactive (`404`) or the secrets do not match (`401`).
+
+### Updated meetings
+
+If **Resend when a meeting's notes change** is on, Fireflies sends the event again with a `reprocessed_at` timestamp. To skip duplicates, store the last `reprocessed_at` for each meeting and event, and ignore events that are not newer. V1 webhooks do not send this field.
+
+### Testing
+
+Listen for a test event in the n8n editor, then click **Send Test Event** on the Fireflies webhook page with the node's **Test URL** entered there. Active workflows ignore test events on the Production URL.
+
+---
+
 ## Usage
 
-The node can also be used as an AI Agent tool: the workflow author chooses the resource and operation (both are `noDataExpression`), and the agent fills only the fields the author marks with `$fromAI`. Audio → Upload File needs a binary file from the main input; the AI Agent node and MCP Server Trigger pass JSON tool arguments only, so use Audio → Upload with a public URL when running as a tool.
+### AI Agent tool
+
+The **Fireflies** node can be used as an AI Agent tool. You choose the resource and operation, and the agent fills in only the fields you mark with `$fromAI`. **Upload File** needs a binary file, which agents cannot pass, so use **Upload Audio** with a public URL instead.
 
 ### Fetching and Chaining Transcripts
 
-The **Get List** operation under Transcript retrieves a paginated list of meetings based on optional filters:
-
-- `hostEmail`, `organizerEmail`, `participantEmail`
-- `title`, `userId`, `mine`
-- `fromDate` / `toDate`
-- `keyword`, `scope`
-- `organizers`, `participants` (comma-separated)
-- `channelId`
-
-This is often the first step in a workflow. Iterate over the returned transcript IDs and pass them into:
+**Get List** is often the first step in a workflow. Pass the transcript IDs it returns to:
 
 - **Get** — fetch the full transcript content
 - **Get Summary** — retrieve [summary](https://docs.fireflies.ai/schema/summary) and key takeaways
 - **Get Analytics** — access [analytics](https://docs.fireflies.ai/schema/analytics) like sentiment, topic extraction, and more
 
-These operations chain naturally for reporting, insights, or downstream automation.
-
-📘 For a full reference of transcript fields and response structure, see the [Fireflies Transcript Schema](https://docs.fireflies.ai/schema/transcript).
-
-### Working with Bites
-
-Bites are short clips cut from a transcript. Use **Create** to clip a specific time range from a meeting by providing `transcriptId`, `startTime`, and `endTime`. You can set a `name`, choose `mediaType` (audio or video), and control visibility with `privacies`.
-
-Use **Get List** to browse existing bites, optionally filtering to your own clips (`mine`) or your team's (`myTeam`).
-
-### Live Meetings
-
-Use **Get Active Meetings** to see which meetings are currently in progress. Once you have a meeting link, **Add to Live Meeting** sends the Fireflies bot to join and record it. You can pass an optional `title`, `meetingPassword`, expected `duration`, and transcription `language`.
-
-### Team Analytics
-
-**Get Team Analytics** returns workspace-wide analytics and requires admin privileges. Pass `startTime` and `endTime` as ISO date strings to scope the report to a specific period.
+See the [transcript schema](https://docs.fireflies.ai/schema/transcript) for all fields.
 
 ### Rate limits
 
-The Fireflies API enforces per-plan request limits (per minute, and per day on Free and Pro); the current numbers are in the [Limits](https://docs.fireflies.ai/fundamentals/limits) documentation. When a request is rejected as `too_many_requests`, the node waits for the time the API asks for (`Retry-After`) and retries up to two times, as long as the wait is about a minute or less (a per-minute limit). A longer wait, such as a daily quota, fails the item at once with an error that states the wait in seconds, e.g. `Fireflies API rate limit reached. Retry after 3600 seconds.`, so a workflow never blocks for hours. With **Continue On Fail** the error item carries `retryAfterSeconds` and `retryAt`, and the remaining input items of that run are not sent (each gets the same error item, marked `skipped`), because every request sent during a block extends it. n8n's **Retry On Fail** cannot cover such a wait (at most 5 tries, at most 5 seconds apart) and would only extend the block; branch on `retryAt` or pause with a **Wait** node instead, then send the remaining items.
+The Fireflies API limits requests by plan. See [Limits](https://docs.fireflies.ai/fundamentals/limits) for the current numbers.
+
+When a request is rate limited, the node waits and retries up to two times if the wait is about a minute or less. A longer wait, such as a daily limit, fails the item and the error says how long to wait.
+
+With **Continue On Fail**, the error item includes `retryAfterSeconds` and `retryAt`. The remaining items are not sent and are marked `skipped`, because more requests would extend the block. To continue, use a **Wait** node until `retryAt`, then send the remaining items. n8n's **Retry On Fail** retries too soon and extends the block.
 
 ## Credentials
 
-To use the Fireflies node, you need to authenticate with your Fireflies API key.
+The **Fireflies** node needs your Fireflies API key:
 
 1. Log in to your [Fireflies.ai](https://fireflies.ai) account
 2. Go to Settings > Developer Settings
 3. Generate or copy your existing API key
-4. Use this API key in your n8n credentials for the Fireflies node
+4. Use this API key in your n8n credentials for the Fireflies nodes
 
-The node uses API Key authentication to securely connect to the Fireflies.ai API.
+The **Fireflies Trigger** needs a credential with a **Webhook Signing Secret** unless **Verify Signature** is off. The **Fireflies** node does not use that field.
 
 ## Resources
 

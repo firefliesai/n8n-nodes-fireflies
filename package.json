@@ -43,7 +43,8 @@
       "dist/credentials/FirefliesApi.credentials.js"
     ],
     "nodes": [
-      "dist/nodes/Fireflies/Fireflies.node.js"
+      "dist/nodes/Fireflies/Fireflies.node.js",
+      "dist/nodes/Fireflies/FirefliesTrigger.node.js"
     ]
   },
   "devDependencies": {
