@@ -17,7 +17,14 @@ interface FirefliesEventOption {
   description: string;
 }
 
+const ALL_EVENTS = '*';
+
 const EVENT_OPTIONS: FirefliesEventOption[] = [
+  {
+    name: 'All Events',
+    value: ALL_EVENTS,
+    description: 'Every event selected on the Fireflies webhook page, including new ones',
+  },
   {
     name: 'Bot Joined',
     value: 'meeting.bot_joined',
@@ -34,7 +41,6 @@ const EVENT_OPTIONS: FirefliesEventOption[] = [
     description: 'When a meeting transcript is ready',
   },
 ];
-const WEBHOOK_EVENTS = new Set(EVENT_OPTIONS.map((option) => option.value));
 const IGNORED_EVENT_RESPONSE = 'Event ignored';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -76,7 +82,8 @@ export class FirefliesTrigger implements INodeType {
     group: ['trigger'],
     icon: 'file:fireflies.svg',
     version: 1,
-    subtitle: '={{$parameter["events"].join(", ")}}',
+    subtitle:
+      '={{$parameter["events"].includes("*") ? "all events" : $parameter["events"].join(", ")}}',
     description: 'Starts a workflow when Fireflies sends a Webhook V2 event',
     defaults: {
       name: 'Fireflies Trigger',
@@ -105,7 +112,7 @@ export class FirefliesTrigger implements INodeType {
     properties: [
       {
         displayName:
-          'Activate this workflow, copy the Production URL and paste it on the <a href="https://app.fireflies.ai/integrations/api/webhook" target="_blank">Fireflies webhook page</a>. Choose the same events there as below.',
+          'Activate this workflow, copy the Production URL and paste it on the <a href="https://app.fireflies.ai/integrations/api/webhook" target="_blank">Fireflies webhook page</a>. Choose the events you want there; All Events passes every one of them.',
         name: 'notice',
         type: 'notice',
         default: '',
@@ -115,8 +122,9 @@ export class FirefliesTrigger implements INodeType {
         name: 'events',
         type: 'multiOptions',
         required: true,
-        default: ['meeting.transcribed', 'meeting.summarized', 'meeting.bot_joined'],
-        description: 'The Fireflies events that start the workflow',
+        default: [ALL_EVENTS],
+        description:
+          'The Fireflies events that start the workflow; All Events passes every event selected on the Fireflies webhook page',
         options: EVENT_OPTIONS,
       },
       {
@@ -201,7 +209,7 @@ export class FirefliesTrigger implements INodeType {
     }
 
     const events = this.getNodeParameter('events', []) as string[];
-    if (!WEBHOOK_EVENTS.has(payload.event) || !events.includes(payload.event)) {
+    if (!events.includes(ALL_EVENTS) && !events.includes(payload.event)) {
       return { webhookResponse: IGNORED_EVENT_RESPONSE };
     }
 

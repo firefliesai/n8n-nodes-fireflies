@@ -116,17 +116,18 @@ The **Fireflies Trigger** node starts a workflow when Fireflies sends a [Webhook
 1. Add the **Fireflies Trigger** node to your workflow.
 2. With **Verify Signature** on (the default), connect a Fireflies API credential that includes the **Webhook Signing Secret** from the Fireflies webhook page. With **Verify Signature** off, the trigger needs no credential: the credential field is hidden and the workflow activates without one.
 3. Activate the workflow, copy its **Production URL**, and paste it on the [Fireflies webhook page](https://app.fireflies.ai/integrations/api/webhook). If you run n8n yourself, the URL must be a public HTTPS URL; configure your instance's `WEBHOOK_URL` accordingly.
-4. On the Fireflies webhook page, choose the same events you selected in the node's **Events** field.
+4. On the Fireflies webhook page, choose the events you want to receive. The node's **Events** field defaults to **All Events**, which passes every event selected there; pick specific events in n8n only to narrow them.
 
 ### Events
 
-The node can start on three Webhooks V2 events, all selected by default:
+The **Events** field defaults to **All Events** (`*`), which starts the workflow on every event selected on the Fireflies webhook page, including events Fireflies adds later. To narrow what starts a workflow, choose specific events in the node's **Events** field instead:
 
+- **All Events** (`*`) — every event selected on the Fireflies webhook page, including new ones (default)
 - `meeting.transcribed` — a meeting's transcript is ready
 - `meeting.summarized` — a meeting's summary is ready
 - `meeting.bot_joined` — the Fireflies bot joined a meeting
 
-For a Webhooks V2 body, each execution outputs one item whose JSON is the event body as received, including extra fields such as `reprocessed_at`. After the signature check passes, bodies that are not a Fireflies event and events you did not select are answered with `200` and a short "ignored" text, and start no execution; a bad signature is answered with `401`, and a body n8n cannot parse is usually refused by n8n before the node runs (see [Signature verification](#signature-verification)). Bodies in the old Webhooks V1 shape (`meetingId`, `eventType`) are also accepted: the node maps `meetingId` to `meeting_id` and, when sent, `clientReferenceId` to `client_reference_id`. An `eventType` of "Transcription completed" maps to `meeting.transcribed`; any other `eventType` is used as the event name as sent (for example `meeting.summarized`). The mapped event then goes through the same event check and **Events** selection as a V2 body.
+For a Webhooks V2 body, each execution outputs one item whose JSON is the event body as received, including extra fields such as `reprocessed_at`. After the signature check passes, bodies that are not a Fireflies event and, when you narrowed the **Events** field, events you did not select are answered with `200` and a short "ignored" text, and start no execution; a bad signature is answered with `401`, and a body n8n cannot parse is usually refused by n8n before the node runs (see [Signature verification](#signature-verification)). Bodies in the old Webhooks V1 shape (`meetingId`, `eventType`) are also accepted: the node maps `meetingId` to `meeting_id` and, when sent, `clientReferenceId` to `client_reference_id`. An `eventType` of "Transcription completed" maps to `meeting.transcribed`; any other `eventType` is used as the event name as sent (for example `meeting.summarized`). The mapped event then goes through the same event check and **Events** selection as a V2 body.
 
 A typical next step is **Fireflies → Transcript → Get** with `{{ $json.meeting_id }}` (`meeting_id` is the transcript ID).
 

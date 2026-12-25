@@ -16,6 +16,7 @@ const node: INode = {
 };
 
 const SECRET = 'test-signing-secret';
+const DEFAULT_EVENTS = ['*'];
 const ALL_EVENTS = ['meeting.transcribed', 'meeting.summarized', 'meeting.bot_joined'];
 
 function sign(body: string | Buffer, secret = SECRET): string {
@@ -34,7 +35,7 @@ interface WebhookOptions {
 
 function webhookHarness(options: WebhookOptions) {
   const parameters: Record<string, unknown> = {
-    events: options.events ?? ALL_EVENTS,
+    events: options.events ?? DEFAULT_EVENTS,
     verifySignature: options.verifySignature ?? true,
   };
   const rawBody = options.rawBody === undefined ? JSON.stringify(options.body) : options.rawBody;
@@ -115,6 +116,22 @@ describe('Fireflies Trigger webhook signature', () => {
     expect(getBodyData).not.toHaveBeenCalled();
   });
 
+  it('rejects an unknown event with a bad signature with 401 and starts nothing', async () => {
+    const body = { event: 'meeting.example_new', timestamp: 1700000000000, meeting_id: 't-1' };
+    const { context, response, getBodyData } = webhookHarness({
+      body,
+      signature: sign('different-bytes'),
+    });
+
+    const result = await runWebhook(context);
+
+    expect(result).toEqual({ noWebhookResponse: true });
+    expect(result.workflowData).toBeUndefined();
+    expect(response.statusCode).toBe(401);
+    expect(response.body).toBe('Unauthorized');
+    expect(getBodyData).not.toHaveBeenCalled();
+  });
+
   it('signs the raw request bytes, not JSON.stringify of the parsed body', async () => {
     const rawBody = String.raw`{"event" : "meeting.transcribed", "meeting_id" : "t-1", "title" : "caf\u00e9"}`;
     const body = JSON.parse(rawBody);
@@ -167,6 +184,48 @@ describe('Fireflies Trigger webhook signature', () => {
 });
 
 describe('Fireflies Trigger event filtering', () => {
+  it('defaults Events to All Events', () => {
+    const { description } = new FirefliesTrigger();
+    const events = description.properties.find((property) => property.name === 'events');
+    const options = (events as { options?: Array<Record<string, unknown>> } | undefined)?.options;
+
+    expect(events).toMatchObject({ type: 'multiOptions', required: true, default: ['*'] });
+    expect(options?.[0]).toEqual({
+      name: 'All Events',
+      value: '*',
+      description: 'Every event selected on the Fireflies webhook page, including new ones',
+    });
+  });
+
+  it.each([...ALL_EVENTS, 'meeting.example_new'])(
+    'starts the workflow for %s with the default All Events',
+    async (event) => {
+      const body = {
+        event,
+        timestamp: 1700000000000,
+        meeting_id: 't-1',
+        extra: { nested: [1, 'two'], flag: true },
+      };
+      const { context } = webhookHarness({ body });
+
+      const result = await runWebhook(context);
+
+      expect(result).toEqual({ workflowData: [[{ json: body }]] });
+    },
+  );
+
+  it.each([...ALL_EVENTS, 'meeting.example_new'])(
+    'passes %s when All Events is selected with named events',
+    async (event) => {
+      const body = { event, timestamp: 1700000000000, meeting_id: 't-1' };
+      const { context } = webhookHarness({ body, events: ['*', 'meeting.summarized'] });
+
+      const result = await runWebhook(context);
+
+      expect(result).toEqual({ workflowData: [[{ json: body }]] });
+    },
+  );
+
   it.each(ALL_EVENTS)('starts the workflow for %s when selected', async (event) => {
     const body = { event, timestamp: 1700000000000, meeting_id: 't-1' };
     const { context } = webhookHarness({ body, events: [event] });
@@ -187,15 +246,31 @@ describe('Fireflies Trigger event filtering', () => {
     expect(result.workflowData).toBeUndefined();
   });
 
-  it('ignores an unknown event', async () => {
-    const body = { event: 'meeting.deleted', timestamp: 1700000000000, meeting_id: 't-1' };
-    const { context } = webhookHarness({ body });
+  it.each(['meeting.transcribed', 'meeting.example_new'])(
+    'ignores %s when only meeting.summarized is selected',
+    async (event) => {
+      const body = { event, timestamp: 1700000000000, meeting_id: 't-1' };
+      const { context } = webhookHarness({ body, events: ['meeting.summarized'] });
 
-    const result = await runWebhook(context);
+      const result = await runWebhook(context);
 
-    expect(result).toEqual({ webhookResponse: 'Event ignored' });
-    expect(result.workflowData).toBeUndefined();
-  });
+      expect(result).toEqual({ webhookResponse: 'Event ignored' });
+      expect(result.workflowData).toBeUndefined();
+    },
+  );
+
+  it.each(['meeting.transcribed', 'meeting.example_new'])(
+    'starts nothing for %s when no event is selected',
+    async (event) => {
+      const body = { event, timestamp: 1700000000000, meeting_id: 't-1' };
+      const { context } = webhookHarness({ body, events: [] });
+
+      const result = await runWebhook(context);
+
+      expect(result).toEqual({ webhookResponse: 'Event ignored' });
+      expect(result.workflowData).toBeUndefined();
+    },
+  );
 
   it.each([
     ['an array', []],
@@ -315,14 +390,25 @@ describe('Fireflies Trigger event filtering', () => {
     expect(result.workflowData).toBeUndefined();
   });
 
-  it('ignores an old V1 body with an unknown eventType', async () => {
+  it('ignores an old V1 body with an unknown eventType when only named events are selected', async () => {
     const body = { meetingId: 'v1x', eventType: 'Some other event' };
-    const { context } = webhookHarness({ body });
+    const { context } = webhookHarness({ body, events: ALL_EVENTS });
 
     const result = await runWebhook(context);
 
     expect(result).toEqual({ webhookResponse: 'Event ignored' });
     expect(result.workflowData).toBeUndefined();
+  });
+
+  it('passes an old V1 body with an unknown eventType when All Events is selected', async () => {
+    const body = { meetingId: 'v1x', eventType: 'Some other event' };
+    const { context } = webhookHarness({ body });
+
+    const result = await runWebhook(context);
+
+    expect(result).toEqual({
+      workflowData: [[{ json: { event: 'Some other event', meeting_id: 'v1x' } }]],
+    });
   });
 
   it('outputs the test event while listening in manual mode', async () => {
