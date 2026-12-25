@@ -137,7 +137,7 @@ Older V1 webhooks also work. The node renames their fields to match V2.
 
 **Verify Signature** is on by default. With it on, the trigger outputs only for a request signed with the secret in the credential.
 
-If the credential has no signing secret, nothing starts, even if n8n shows the workflow as active. Add the secret, then activate or publish the workflow again.
+With **Verify Signature** on, if the credential has no signing secret, nothing starts, even if n8n shows the workflow as active. Add the secret, then activate or publish the workflow again.
 
 You can turn **Verify Signature** off to run without a credential. Anyone who knows the URL can then start the workflow.
 
