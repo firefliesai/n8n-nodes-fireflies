@@ -129,19 +129,19 @@ By default, every event you choose on the Fireflies webhook page starts the work
 - `meeting.summarized`: the summary is ready
 - `meeting.bot_joined`: the Fireflies bot joined the meeting
 
-The node outputs the event as Fireflies sent it. To fetch the meeting, use **Transcript → Get** with `{{ $json.meeting_id }}`.
+The node outputs a V2 event as Fireflies sent it. To fetch the meeting, use **Transcript → Get** with `{{ $json.meeting_id }}`.
 
 Older V1 webhooks also work. The node renames their fields to match V2.
 
 ### Signature verification
 
-**Verify Signature** is on by default. Requests that are unsigned or signed with a different secret get a `401` and do not start the workflow.
+**Verify Signature** is on by default. With it on and the workflow active, an unsigned request, or one signed with a different secret, gets a `401` and does not start the workflow; a body n8n cannot parse is refused before the node.
 
 If the credential has no signing secret, the trigger cannot start listening, although newer n8n versions may still show the workflow as active. Add the secret, then activate or publish the workflow again.
 
 You can turn **Verify Signature** off to run without a credential. Anyone who knows the URL can then start the workflow.
 
-A webhook URL set on a single **Upload Audio** request is signed with your saved signing secret. If you have not saved one, the request is unsigned and the trigger rejects it.
+A webhook URL set on a single **Upload Audio** request is signed with the signing secret saved on the Fireflies webhook page. Without one, the request is unsigned, and the trigger rejects it while **Verify Signature** is on.
 
 ### Missed events
 
