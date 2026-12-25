@@ -136,6 +136,8 @@ With **Verify Signature** on, the node checks the `X-Hub-Signature` header (`sha
 
 Fireflies requires a 2xx response within 30 seconds. It retries connection failures, `429` and `5xx`, but any other `4xx` is final: while the workflow is inactive, n8n answers `404` and the event is lost.
 
+A webhook URL given per upload in **Audio** → **Upload Audio** (the **Webhook** field) is signed only when a signing secret is saved on the [Fireflies webhook page](https://app.fireflies.ai/integrations/api/webhook): Fireflies merges that URL over your saved webhook setup without changing its signing secret. On Fireflies staging, a delivery to such a URL with no signing secret saved arrived without an `X-Hub-Signature` header. With **Verify Signature** on, that request gets `401` and the event is lost. For this use, either save the webhook with a **Signing Secret** on the Fireflies webhook page, or turn **Verify Signature** off.
+
 ### Resends after a meeting changes
 
 When the **Resend when a meeting's notes change** setting is on, Fireflies sends a changed meeting again with a `reprocessed_at` timestamp in milliseconds. Setups migrated from Webhooks V1 keep the old body format and send no `reprocessed_at`, so this applies only to V2-format deliveries. Keep the last `reprocessed_at` you processed for each meeting and event. When a payload has a `reprocessed_at` equal to or older than the stored value, ignore it: it is a retry or an out-of-order delivery of a change you already handled. When it is newer, fetch the meeting again and replace your copy.
