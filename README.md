@@ -204,6 +204,11 @@ See [AGENTS.md](AGENTS.md) for the full verification steps.
 
 ## Version history
 
+### 2.5.0
+
+- ⚡ **Fireflies Trigger**: a new node that starts a workflow when Fireflies sends a webhook event, such as a transcript or summary being ready
+- 🔏 **Signature verification**: on by default, using the credential's new optional **Webhook Signing Secret** field
+
 ### 2.4.0
 
 - 🤖 **Usable as an AI Agent tool**: the workflow author chooses the resource and operation, and the agent fills only the fields marked with `$fromAI`
