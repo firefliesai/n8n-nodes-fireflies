@@ -36,12 +36,15 @@ case "${1:-}" in
     fi
 
     package_manager=$(node -p 'require("./package.json").packageManager')
-    if [[ $(cd "$HOME" && pnpm --version 2>/dev/null) != "${package_manager#pnpm@}" ]]; then
+    pnpm_version=${package_manager#pnpm@}
+    if [[ $(cd "$HOME" && pnpm --version 2>/dev/null) != "$pnpm_version" ]]; then
       npm install --global --ignore-scripts --prefix "$toolchain" --registry https://registry.npmjs.org "$package_manager"
       hash -r
-      if [[ -x "$toolchain/bin/pnpm" && ! -x /usr/local/bin/pnpm ]]; then
-        sudo ln -sfn "$toolchain/bin/pnpm" /usr/local/bin/pnpm
-      fi
+    fi
+    pnpm_bin=$(command -v pnpm)
+    if [[ -x "$pnpm_bin" ]] &&
+      [[ ! -x /usr/local/bin/pnpm || $(cd "$HOME" && /usr/local/bin/pnpm --version 2>/dev/null) != "$pnpm_version" ]]; then
+      sudo ln -sfn "$pnpm_bin" /usr/local/bin/pnpm
     fi
     exec pnpm --filter . install --frozen-lockfile
     ;;
