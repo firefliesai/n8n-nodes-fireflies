@@ -169,7 +169,7 @@ The **Fireflies** node can be used as an AI Agent tool. You choose the resource 
 **Get List** is often the first step in a workflow. Pass the transcript IDs it returns to:
 
 - **Get** — fetch the full transcript content
-- **Get Summary** — retrieve [summary](https://docs.fireflies.ai/schema/summary) and key takeaways
+- **Get Summary** — retrieve [summary](https://docs.fireflies.ai/schema/summary) and key takeaways. The `shorthand_bullet` field is deprecated: it is no longer generated for new meetings and comes back empty. Use `notes` (free-style notes) instead; the field is still returned so existing workflows keep working
 - **Get Analytics** — access [analytics](https://docs.fireflies.ai/schema/analytics) like sentiment, topic extraction, and more
 
 See the [transcript schema](https://docs.fireflies.ai/schema/transcript) for all fields.
