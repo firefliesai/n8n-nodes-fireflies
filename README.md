@@ -66,6 +66,7 @@ Bites are short video or audio clips created from a transcript.
 ### Meeting
 
 - **Get Active Meetings** — list currently active/live meetings; optional filters: `email`, `states` (active / paused)
+- **Get Upcoming Meetings** — list the API key owner's upcoming calendar meetings; each `id` is a calendar event ID, not a Fireflies ID
 - **Add to Live Meeting** — add the Fireflies bot to an active meeting; requires `meetingLink`; optional: `title`, `meetingPassword`, `duration` (15–120 minutes), `language`, `attendees`
 - **Pause or Resume Recording** — pause or resume the bot in a live meeting
 - **Create Live Action Item** — ask Fred to create an action item during a live meeting from a plain-language `prompt`

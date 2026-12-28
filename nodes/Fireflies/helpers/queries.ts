@@ -400,6 +400,27 @@ export const getActiveMeetingsQuery = `
   }
 `;
 
+export const getUpcomingMeetingsQuery = `
+  query UpcomingMeetings {
+    upcoming_meetings {
+      id
+      ical_uid
+      calendar_type
+      title
+      start_time
+      end_time
+      meeting_link
+      organizer_email
+      attendees {
+        email
+        response_status
+        organizer
+        optional
+      }
+    }
+  }
+`;
+
 export const getChannelsQuery = `
   query Channels {
     channels {

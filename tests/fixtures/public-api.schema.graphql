@@ -13,6 +13,32 @@ type ActiveMeeting {
   state: MeetingState
 }
 
+enum UpcomingMeetingResponseStatus {
+  accepted
+  declined
+  tentative
+  needs_action
+}
+
+type UpcomingMeetingAttendee {
+  email: String
+  response_status: UpcomingMeetingResponseStatus!
+  organizer: Boolean!
+  optional: Boolean!
+}
+
+type UpcomingMeeting {
+  id: String!
+  ical_uid: String
+  calendar_type: String
+  title: String
+  start_time: String
+  end_time: String
+  meeting_link: String
+  organizer_email: String
+  attendees: [UpcomingMeetingAttendee!]
+}
+
 """Meeting privacy levels"""
 enum MeetingPrivacy {
   link
@@ -646,6 +672,7 @@ type Query {
   transcripts(title: String, keyword: String, scope: String, date: Float, fromDate: DateTime, toDate: DateTime, limit: Int = 50, skip: Int = 0, user_id: String, mine: Boolean, organizers: [String!], participants: [String!], channel_id: String, host_email: String, organizer_email: String, participant_email: String): [Transcript!]
   transcript(id: String!): Transcript
   active_meetings(input: GetActiveMeetingsInput): [ActiveMeeting!]
+  upcoming_meetings: [UpcomingMeeting!]
   channels: [Channel!]!
   channel(id: ID!): Channel
 

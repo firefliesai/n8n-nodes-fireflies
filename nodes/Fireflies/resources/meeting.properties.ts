@@ -44,6 +44,13 @@ export const meetingOperations: INodeProperties = {
       value: 'getLiveActionItems',
     },
     {
+      name: 'Get Upcoming Meetings',
+      action: 'Get upcoming meetings',
+      description:
+        "Get the API key owner's upcoming calendar meetings. Each ID is a calendar event ID, not a Fireflies ID.",
+      value: 'getUpcomingMeetings',
+    },
+    {
       name: 'Pause or Resume Recording',
       action: 'Pause or resume recording of a live meeting',
       description:
