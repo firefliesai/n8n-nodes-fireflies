@@ -1,4 +1,5 @@
 import type { IExecuteFunctions, INode } from 'n8n-workflow';
+import { NodeOperationError } from 'n8n-workflow';
 import { describe, expect, it, vi } from 'vitest';
 
 import { resourceOperationsFunctions } from '../nodes/Fireflies/operations';
@@ -591,5 +592,142 @@ describe('offset-paginated lists', () => {
     expect(output[49].json).toEqual({ success: true, data: { id: 'b-49' } });
     expect(output[50].json).toEqual({ success: true, data: { id: 'b-50' } });
     expect(output[119].json).toEqual({ success: true, data: { id: 'b-119' } });
+  });
+
+  it('rejects a non-numeric Limit on a paged path without sending a request', async () => {
+    const transcript = harness({ returnAll: false, limit: 'abc', skip: 0 }, []);
+    const team = harness({ filterBy: 'myTeam', returnAll: false, limit: 'abc', skip: 0 }, []);
+
+    for (const [resource, operation, h] of [
+      ['transcript', 'getTranscriptsList', transcript],
+      ['bite', 'getBites', team],
+    ] as const) {
+      const error = await run(resource, operation, h.ef).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(NodeOperationError);
+      expect((error as Error).message).toBe('Limit must be a number, received "abc"');
+      expect(h.requests).toHaveLength(0);
+    }
+  });
+
+  it('rejects a non-numeric Skip on a paged path without sending a request', async () => {
+    const transcript = harness({ returnAll: false, limit: 120, skip: 'x' }, []);
+    const team = harness({ filterBy: 'myTeam', returnAll: false, limit: 120, skip: 'x' }, []);
+
+    for (const [resource, operation, h] of [
+      ['transcript', 'getTranscriptsList', transcript],
+      ['bite', 'getBites', team],
+    ] as const) {
+      const error = await run(resource, operation, h.ef).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(NodeOperationError);
+      expect((error as Error).message).toBe('Skip must be a number, received "x"');
+      expect(h.requests).toHaveLength(0);
+    }
+  });
+
+  it('keeps single-page raw Limit and Skip values, including a non-numeric Skip', async () => {
+    const { ef, requests } = harness({ returnAll: false, limit: 20, skip: 'x' }, [
+      transcriptsPage([{ id: 't-1' }]),
+    ]);
+
+    const output = await run('transcript', 'getTranscriptsList', ef);
+
+    expect(requests).toHaveLength(1);
+    expect(requests[0].variables).toEqual({ limit: 20, skip: 'x' });
+    expect(output).toEqual([{ json: { success: true, data: { id: 't-1' } } }]);
+  });
+
+  it('Return All ignores a non-numeric saved Limit and Skip', async () => {
+    const { ef, requests } = harness({ returnAll: true, limit: 'abc', skip: 'x' }, [
+      transcriptsPage(items('t', 1, 50)),
+      transcriptsPage(items('t', 51, 10)),
+    ]);
+
+    const output = await run('transcript', 'getTranscriptsList', ef);
+
+    expect(requests.map((r) => [r.variables!.skip, r.variables!.limit])).toEqual([
+      [0, 50],
+      [50, 50],
+    ]);
+    expect(output).toHaveLength(60);
+    expect(output[59].json).toEqual({ success: true, data: { id: 't-60' } });
+  });
+
+  it('clamps a My Team skip to 5000 after an empty page', async () => {
+    const { ef, requests } = harness(
+      { filterBy: 'myTeam', returnAll: false, limit: 100, skip: 4990 },
+      [bitesPage([]), bitesPage(items('b', 5040, 10))],
+    );
+
+    const output = await run('bite', 'getBites', ef);
+
+    expect(requests.map((r) => [r.variables!.skip, r.variables!.limit])).toEqual([
+      [4990, 50],
+      [5000, 50],
+    ]);
+    expect(output).toHaveLength(10);
+    expect(output[0].json).toEqual({
+      success: true,
+      data: { id: 'b-5040' },
+      page: { truncated: true },
+    });
+    expect(output[9].json).toEqual({
+      success: true,
+      data: { id: 'b-5049' },
+      page: { truncated: true },
+    });
+    expect(output.every((o: any) => o.json.page?.truncated === true)).toBe(true);
+  });
+
+  it('marks My Team results truncated when the clamped skip 5000 page is empty', async () => {
+    const firstPage = items('b', 4990, 50).filter((item) => item.id !== 'b-4995');
+    const { ef, requests } = harness(
+      { filterBy: 'myTeam', returnAll: false, limit: 100, skip: 4990 },
+      [bitesPage(firstPage), bitesPage([])],
+    );
+
+    const output = await run('bite', 'getBites', ef);
+
+    expect(requests.map((r) => r.variables!.skip)).toEqual([4990, 5000]);
+    expect(output).toHaveLength(49);
+    expect(output.every((o: any) => o.json.page?.truncated === true)).toBe(true);
+  });
+
+  it('marks My Team results truncated at the maximum when the last page is empty', async () => {
+    const pages = Array.from({ length: 100 }, (_, page) => bitesPage(items('b', page * 50, 50)));
+    pages.push(bitesPage([]));
+    const { ef, requests } = harness({ filterBy: 'myTeam', returnAll: true }, pages);
+
+    const output = await run('bite', 'getBites', ef);
+
+    expect(requests).toHaveLength(101);
+    expect(requests[100].variables).toEqual({ limit: 50, skip: 5000, myTeam: true });
+    expect(output).toHaveLength(5000);
+    expect(output[0].json).toEqual({
+      success: true,
+      data: { id: 'b-0' },
+      page: { truncated: true },
+    });
+    expect(output[4999].json).toEqual({
+      success: true,
+      data: { id: 'b-4999' },
+      page: { truncated: true },
+    });
+    expect(output.every((o: any) => o.json.page?.truncated === true)).toBe(true);
+  });
+
+  it('does not mark My Team results when the list ends after three empty pages', async () => {
+    const { ef, requests } = harness({ filterBy: 'myTeam', returnAll: true }, [
+      bitesPage(items('b', 0, 50)),
+      bitesPage([]),
+      bitesPage([]),
+      bitesPage([]),
+      bitesPage(items('b', 200, 50)),
+    ]);
+
+    const output = await run('bite', 'getBites', ef);
+
+    expect(requests.map((r) => r.variables!.skip)).toEqual([0, 50, 100, 150]);
+    expect(output).toHaveLength(50);
+    expect(output.every((o: any) => !('page' in o.json))).toBe(true);
   });
 });

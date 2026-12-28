@@ -1,4 +1,4 @@
-import { IExecuteFunctions, JsonValue } from 'n8n-workflow';
+import { IExecuteFunctions, JsonValue, NodeOperationError } from 'n8n-workflow';
 import { callGraphQLApi, FirefliesRateLimitError } from '../transport';
 import { PAGE_SIZE } from './cursorPagination';
 
@@ -40,16 +40,31 @@ export async function fetchOffsetPages<T>(
   { query, variables, readItems, returnAll, limit, skip, endRule }: OffsetPageRequest<T>,
 ): Promise<OffsetPage<T>> {
   const requested = Number(limit ?? PAGE_SIZE);
-  const singlePage = !returnAll && requested <= PAGE_SIZE;
+  const singlePage = !returnAll && Number.isFinite(requested) && requested <= PAGE_SIZE;
+  const skipNumber = Number(skip);
+  if (!returnAll && !singlePage) {
+    if (!Number.isFinite(requested)) {
+      throw new NodeOperationError(
+        ef.getNode(),
+        `Limit must be a number, received "${String(limit)}"`,
+      );
+    }
+    if (!Number.isFinite(skipNumber)) {
+      throw new NodeOperationError(
+        ef.getNode(),
+        `Skip must be a number, received "${String(skip)}"`,
+      );
+    }
+  }
   const items: T[] = [];
   const seen = new Set<unknown>();
-  let currentSkip = returnAll ? 0 : Number(skip);
+  let currentSkip = returnAll ? 0 : skipNumber;
   let lastPageFull = false;
-  let lastPageNonEmpty = false;
   let emptyPages = 0;
   let clampedToCap = false;
   const collected = () => (returnAll ? items : items.slice(0, requested));
-  const truncated = () => (endRule === 'shortPage' ? lastPageFull : lastPageNonEmpty);
+  const truncated = () =>
+    endRule === 'shortPage' ? lastPageFull : items.length > 0 && emptyPages < 3;
 
   for (let page = 0; page < MAX_PAGES; page++) {
     const pageSize = singlePage
@@ -70,8 +85,7 @@ export async function fetchOffsetPages<T>(
     const raw = readItems(data) ?? [];
     if (singlePage) return { items: raw };
     lastPageFull = raw.length === pageSize;
-    lastPageNonEmpty = raw.length > 0;
-    emptyPages = lastPageNonEmpty ? 0 : emptyPages + 1;
+    emptyPages = raw.length > 0 ? 0 : emptyPages + 1;
     for (const item of raw) {
       const id = (item as { id?: unknown } | null)?.id;
       if (id != null) {
@@ -93,7 +107,7 @@ export async function fetchOffsetPages<T>(
         !returnAll &&
         currentSkip < MAX_SKIP &&
         items.length < requested &&
-        (endRule === 'shortPage' ? lastPageFull : lastPageNonEmpty);
+        (endRule === 'shortPage' ? lastPageFull : emptyPages < 3);
       if (canClamp) {
         currentSkip = MAX_SKIP;
         clampedToCap = true;
