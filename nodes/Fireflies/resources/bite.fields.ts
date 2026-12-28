@@ -110,6 +110,20 @@ export const biteFields: INodeProperties[] = [
     description: 'ID of the transcript to filter bites by',
   },
   {
+    displayName: 'Return All',
+    name: 'returnAll',
+    type: 'boolean',
+    default: false,
+    displayOptions: {
+      show: {
+        resource: ['bite'],
+        operation: ['getBites'],
+      },
+    },
+    description: 'Whether to return all results or only up to a given limit',
+    hint: "Returns up to 5,050 results, the API's maximum.",
+  },
+  {
     displayName: 'Limit',
     name: 'limit',
     type: 'number',
@@ -123,6 +137,7 @@ export const biteFields: INodeProperties[] = [
       show: {
         resource: ['bite'],
         operation: ['getBites'],
+        returnAll: [false],
       },
     },
   },
@@ -139,6 +154,7 @@ export const biteFields: INodeProperties[] = [
       show: {
         resource: ['bite'],
         operation: ['getBites'],
+        returnAll: [false],
       },
     },
   },

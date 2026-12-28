@@ -31,6 +31,20 @@ export const transcriptFields: INodeProperties[] = [
 
   // GetTranscriptsList operation fields
   {
+    displayName: 'Return All',
+    name: 'returnAll',
+    type: 'boolean',
+    default: false,
+    displayOptions: {
+      show: {
+        resource: ['transcript'],
+        operation: ['getTranscriptsList'],
+      },
+    },
+    description: 'Whether to return all results or only up to a given limit',
+    hint: "Returns up to 5,050 results, the API's maximum. Use the date filters to get more.",
+  },
+  {
     displayName: 'Limit',
     name: 'limit',
     type: 'number',
@@ -43,6 +57,7 @@ export const transcriptFields: INodeProperties[] = [
       show: {
         resource: ['transcript'],
         operation: ['getTranscriptsList'],
+        returnAll: [false],
       },
     },
   },
@@ -56,6 +71,7 @@ export const transcriptFields: INodeProperties[] = [
       show: {
         resource: ['transcript'],
         operation: ['getTranscriptsList'],
+        returnAll: [false],
       },
     },
   },

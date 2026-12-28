@@ -1,12 +1,13 @@
 import { IExecuteFunctions, INodeExecutionData } from 'n8n-workflow';
-import { callGraphQLApi } from '../../transport';
 import { getTranscriptsListQuery, handleOperationError } from '../../helpers';
+import { fetchOffsetPages } from '../offsetPagination';
 
 export async function getTranscriptsList(
   ef: IExecuteFunctions,
   index: number,
 ): Promise<INodeExecutionData[]> {
   try {
+    const returnAll = ef.getNodeParameter('returnAll', index, false) as boolean;
     const limit = ef.getNodeParameter('limit', index, 50) as number;
     const skip = ef.getNodeParameter('skip', index, 0) as number;
 
@@ -27,10 +28,7 @@ export async function getTranscriptsList(
       channelId?: string;
     };
 
-    const variables: Record<string, any> = {
-      limit,
-      skip,
-    };
+    const variables: Record<string, any> = {};
 
     if (filters.title) variables.title = filters.title;
     if (filters.date !== undefined) variables.date = filters.date;
@@ -59,12 +57,21 @@ export async function getTranscriptsList(
     }
     if (filters.channelId) variables.channelId = filters.channelId;
 
-    const response = await callGraphQLApi.call(ef, getTranscriptsListQuery, variables);
+    const page = await fetchOffsetPages(ef, {
+      query: getTranscriptsListQuery,
+      variables,
+      readItems: (data) => data?.transcripts,
+      returnAll,
+      limit,
+      skip,
+      stopOnShortPage: true,
+    });
 
-    return (response.transcripts ?? []).map((transcript: any) => ({
+    return page.items.map((transcript: any) => ({
       json: {
         success: true,
         data: transcript,
+        ...(page.truncated && { page: { truncated: true } }),
       },
     }));
   } catch (error) {

@@ -1,0 +1,101 @@
+import { IExecuteFunctions, JsonValue } from 'n8n-workflow';
+import { callGraphQLApi, FirefliesRateLimitError } from '../transport';
+import { PAGE_SIZE } from './cursorPagination';
+
+/** Largest `skip` the offset-paginated queries accept; 101 pages of 50 at the most. */
+export const MAX_SKIP = 5000;
+const MAX_PAGES = MAX_SKIP / PAGE_SIZE + 1;
+
+export interface OffsetPage<T> {
+  items: T[];
+  /** Return All or Limit stopped at the maximum offset while the last page was full. */
+  truncated?: boolean;
+}
+
+export interface OffsetPageRequest<T> {
+  query: string;
+  variables: Record<string, unknown>;
+  readItems: (data: any) => T[] | null | undefined;
+  /** Fetch every page (`returnAll`), or pages until `limit` results are collected. */
+  returnAll: boolean;
+  limit?: number;
+  skip: number;
+  /** A page shorter than requested ends the list; otherwise only an empty page does. */
+  stopOnShortPage: boolean;
+}
+
+/**
+ * Fetch an offset-paginated query (`limit` and `skip`): every page when
+ * `returnAll`, otherwise as many pages as it takes to collect `limit` results.
+ * A Limit of PAGE_SIZE or less is the single request the node sent before.
+ *
+ * A rate limit on a later page does not discard the pages already fetched:
+ * they ride on the error as partial progress (`completed`), with the skip of
+ * the refused page (`rejected`) to resume from.
+ */
+export async function fetchOffsetPages<T>(
+  ef: IExecuteFunctions,
+  { query, variables, readItems, returnAll, limit, skip, stopOnShortPage }: OffsetPageRequest<T>,
+): Promise<OffsetPage<T>> {
+  const requested = limit ?? PAGE_SIZE;
+  const singlePage = !returnAll && requested <= PAGE_SIZE;
+  const items: T[] = [];
+  const seen = new Set<unknown>();
+  let currentSkip = returnAll ? 0 : skip;
+  let lastPageFull = false;
+
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const remaining = returnAll ? PAGE_SIZE : Math.max(1, requested - items.length);
+    const pageSize = singlePage ? requested : Math.min(PAGE_SIZE, remaining);
+    let data: unknown;
+    try {
+      data = await callGraphQLApi.call(ef, query, {
+        ...variables,
+        limit: pageSize,
+        skip: currentSkip,
+      });
+    } catch (error) {
+      throw withPageProgress(error, items, { page, skip: currentSkip });
+    }
+    const raw = readItems(data) ?? [];
+    if (singlePage) return { items: raw };
+    lastPageFull = raw.length === pageSize;
+    for (const item of raw) {
+      const id = (item as { id?: unknown } | null)?.id;
+      if (id != null) {
+        if (seen.has(id)) continue;
+        seen.add(id);
+      }
+      items.push(item);
+    }
+    const exhausted = stopOnShortPage ? raw.length < pageSize : raw.length === 0;
+    if ((!returnAll && items.length >= requested) || exhausted) {
+      return { items };
+    }
+    const nextSkip = currentSkip + pageSize;
+    if (nextSkip > MAX_SKIP) {
+      return { items, truncated: lastPageFull };
+    }
+    currentSkip = nextSkip;
+  }
+  return { items, truncated: lastPageFull };
+}
+
+/** Attach the pages already fetched to a rate-limit error, or return the error unchanged. */
+function withPageProgress(
+  error: unknown,
+  items: unknown[],
+  { page, skip }: { page: number; skip: number },
+): unknown {
+  if (error instanceof FirefliesRateLimitError && items.length > 0) {
+    return error.withPartialProgress({
+      completed: items as unknown as JsonValue[],
+      rejected: [skip],
+      pending: [],
+      summary:
+        `Before the limit was reached, ${items.length} records were fetched over ${page} pages; ` +
+        `continue from skip ${skip} (set it as the Skip value).`,
+    });
+  }
+  return error;
+}

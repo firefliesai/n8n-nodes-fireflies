@@ -1,0 +1,359 @@
+import type { IExecuteFunctions, INode } from 'n8n-workflow';
+import { describe, expect, it, vi } from 'vitest';
+
+import { resourceOperationsFunctions } from '../nodes/Fireflies/operations';
+
+const node: INode = {
+  id: 'node-1',
+  name: 'Fireflies',
+  type: '@firefliesai/n8n-nodes-fireflies.fireflies',
+  typeVersion: 1,
+  position: [0, 0],
+  parameters: {},
+};
+
+const ok = (data: unknown) => ({ statusCode: 200, headers: {}, body: { data } });
+
+/** Execute context that records each GraphQL request and answers from a script. */
+function harness(parameters: Record<string, unknown>, responses: Array<unknown>) {
+  const requests: Array<{ query: string; variables?: Record<string, any> }> = [];
+  const httpRequestWithAuthentication = vi.fn(async (_cred: string, options: any) => {
+    requests.push(options.body);
+    if (!responses.length) throw new Error('no more responses scripted');
+    return responses.shift();
+  });
+  const ef = {
+    getNode: () => node,
+    getNodeParameter: (name: string, _index: number, fallback?: unknown) =>
+      name in parameters ? parameters[name] : fallback,
+    continueOnFail: () => false,
+    helpers: { httpRequestWithAuthentication },
+  } as unknown as IExecuteFunctions;
+  return { ef, requests, httpRequestWithAuthentication };
+}
+
+const run = (resource: string, operation: string, ef: IExecuteFunctions) =>
+  resourceOperationsFunctions[resource][operation](ef, 0);
+
+const items = (prefix: string, from: number, count: number) =>
+  Array.from({ length: count }, (_, i) => ({ id: `${prefix}-${from + i}` }));
+
+const transcriptsPage = (transcripts: unknown[]) => ok({ transcripts });
+const bitesPage = (bites: unknown[] | null | undefined) => ok({ bites });
+
+describe('offset-paginated lists', () => {
+  it('keeps the single-page Transcript request and output when returnAll is absent', async () => {
+    const data = [{ id: 't-1' }, { id: 't-2' }];
+    const { ef, requests, httpRequestWithAuthentication } = harness(
+      { resource: 'transcript', operation: 'getTranscriptsList' },
+      [transcriptsPage(data)],
+    );
+
+    const output = await run('transcript', 'getTranscriptsList', ef);
+
+    expect(httpRequestWithAuthentication).toHaveBeenCalledTimes(1);
+    expect(requests).toHaveLength(1);
+    expect(requests[0].variables).toEqual({ limit: 50, skip: 0 });
+    expect(output).toEqual([
+      { json: { success: true, data: { id: 't-1' } } },
+      { json: { success: true, data: { id: 't-2' } } },
+    ]);
+  });
+
+  it('keeps the single-page Transcript filters and output when Limit is 50 or less', async () => {
+    const { ef, requests } = harness(
+      {
+        returnAll: false,
+        limit: 20,
+        skip: 5,
+        filters: { title: 'Standup' },
+      },
+      [transcriptsPage([{ id: 't-1' }, { id: 't-2' }])],
+    );
+
+    const output = await run('transcript', 'getTranscriptsList', ef);
+
+    expect(requests).toHaveLength(1);
+    expect(requests[0].variables).toEqual({ limit: 20, skip: 5, title: 'Standup' });
+    expect(output).toEqual([
+      { json: { success: true, data: { id: 't-1' } } },
+      { json: { success: true, data: { id: 't-2' } } },
+    ]);
+  });
+
+  it('keeps the single-page Mine bites request and output when returnAll is absent', async () => {
+    const data = [{ id: 'b-1' }, { id: 'b-2' }];
+    const { ef, requests } = harness({ filterBy: 'mine', limit: 20, skip: 5 }, [bitesPage(data)]);
+
+    const output = await run('bite', 'getBites', ef);
+
+    expect(requests).toHaveLength(1);
+    expect(requests[0].variables).toEqual({ limit: 20, skip: 5, mine: true });
+    expect(output).toEqual([
+      { json: { success: true, data: { id: 'b-1' } } },
+      { json: { success: true, data: { id: 'b-2' } } },
+    ]);
+  });
+
+  it('keeps the single-page My Team bites request and output when Limit is 50 or less', async () => {
+    const data = [{ id: 'b-1' }, { id: 'b-2' }];
+    const { ef, requests } = harness({ returnAll: false, filterBy: 'myTeam', limit: 50, skip: 0 }, [
+      bitesPage(data),
+    ]);
+
+    const output = await run('bite', 'getBites', ef);
+
+    expect(requests).toHaveLength(1);
+    expect(requests[0].variables).toEqual({ limit: 50, skip: 0, myTeam: true });
+    expect(output).toEqual([
+      { json: { success: true, data: { id: 'b-1' } } },
+      { json: { success: true, data: { id: 'b-2' } } },
+    ]);
+  });
+
+  it('Return All walks Transcript pages and keeps a repeated id once', async () => {
+    const firstPage = items('t', 1, 50);
+    const secondPage = [{ id: 't-50' }, ...items('t', 51, 49)];
+    const { ef, requests } = harness({ returnAll: true }, [
+      transcriptsPage(firstPage),
+      transcriptsPage(secondPage),
+      transcriptsPage([]),
+    ]);
+
+    const output = await run('transcript', 'getTranscriptsList', ef);
+
+    expect(requests.map((r) => [r.variables!.skip, r.variables!.limit])).toEqual([
+      [0, 50],
+      [50, 50],
+      [100, 50],
+    ]);
+    expect(output).toHaveLength(99);
+    expect(output[0].json).toEqual({ success: true, data: { id: 't-1' } });
+    expect(output[98].json).toEqual({ success: true, data: { id: 't-99' } });
+    expect(new Set(output.map((o: any) => o.json.data.id)).size).toBe(99);
+  });
+
+  it('Return All stops Transcript pages at a short page', async () => {
+    const { ef, requests } = harness({ returnAll: true }, [
+      transcriptsPage(items('t', 1, 50)),
+      transcriptsPage(items('t', 51, 10)),
+      transcriptsPage(items('t', 61, 50)),
+    ]);
+
+    const output = await run('transcript', 'getTranscriptsList', ef);
+
+    expect(requests.map((r) => r.variables!.skip)).toEqual([0, 50]);
+    expect(output).toHaveLength(60);
+    expect(output[59].json).toEqual({ success: true, data: { id: 't-60' } });
+  });
+
+  it('Return All on My Team bites continues past a short page and stops at an empty one', async () => {
+    const { ef, requests } = harness({ filterBy: 'myTeam', returnAll: true }, [
+      bitesPage(items('b', 1, 50)),
+      bitesPage(items('b', 51, 10)),
+      bitesPage([]),
+      bitesPage(items('b', 61, 50)),
+    ]);
+
+    const output = await run('bite', 'getBites', ef);
+
+    expect(requests.map((r) => [r.variables!.skip, r.variables!.limit])).toEqual([
+      [0, 50],
+      [50, 50],
+      [100, 50],
+    ]);
+    expect(output).toHaveLength(60);
+    expect(output[59].json).toEqual({ success: true, data: { id: 'b-60' } });
+  });
+
+  it('Limit 120 sends 50, 50 and 20 and returns at most 120 results', async () => {
+    const { ef, requests } = harness({ returnAll: false, limit: 120, skip: 0 }, [
+      transcriptsPage(items('t', 1, 50)),
+      transcriptsPage(items('t', 51, 50)),
+      transcriptsPage(items('t', 101, 20)),
+      transcriptsPage(items('t', 121, 50)),
+    ]);
+
+    const output = await run('transcript', 'getTranscriptsList', ef);
+
+    expect(requests.map((r) => [r.variables!.skip, r.variables!.limit])).toEqual([
+      [0, 50],
+      [50, 50],
+      [100, 20],
+    ]);
+    expect(output).toHaveLength(120);
+    expect(output[119].json).toEqual({ success: true, data: { id: 't-120' } });
+  });
+
+  it('a Limit above 50 starts at the user Skip', async () => {
+    const { ef, requests } = harness({ returnAll: false, limit: 120, skip: 20 }, [
+      transcriptsPage(items('t', 20, 50)),
+      transcriptsPage(items('t', 70, 50)),
+      transcriptsPage(items('t', 120, 20)),
+    ]);
+
+    const output = await run('transcript', 'getTranscriptsList', ef);
+
+    expect(requests.map((r) => [r.variables!.skip, r.variables!.limit])).toEqual([
+      [20, 50],
+      [70, 50],
+      [120, 20],
+    ]);
+    expect(output).toHaveLength(120);
+    expect(output[0].json).toEqual({ success: true, data: { id: 't-20' } });
+  });
+
+  it('never sends a generated skip above 5000', async () => {
+    const { ef, requests } = harness({ returnAll: false, limit: 200, skip: 4990 }, [
+      transcriptsPage(items('t', 4990, 50)),
+      transcriptsPage(items('t', 5040, 50)),
+    ]);
+
+    const output = await run('transcript', 'getTranscriptsList', ef);
+
+    expect(requests.map((r) => [r.variables!.skip, r.variables!.limit])).toEqual([[4990, 50]]);
+    expect(output).toHaveLength(50);
+    expect(output[0].json.page).toEqual({ truncated: true });
+  });
+
+  it('sends a skip above 5000 that the user typed', async () => {
+    const { ef, requests } = harness({ returnAll: false, limit: 120, skip: 5100 }, [
+      transcriptsPage(items('t', 5100, 50)),
+    ]);
+
+    const output = await run('transcript', 'getTranscriptsList', ef);
+
+    expect(requests.map((r) => [r.variables!.skip, r.variables!.limit])).toEqual([[5100, 50]]);
+    expect(output).toHaveLength(50);
+    expect(output[0].json.page).toEqual({ truncated: true });
+  });
+
+  it('Return All stops after 101 requests at the maximum and marks every item truncated', async () => {
+    const pages = Array.from({ length: 101 }, (_, page) =>
+      transcriptsPage(items('t', page * 50, 50)),
+    );
+    const { ef, requests } = harness({ returnAll: true }, pages);
+
+    const output = await run('transcript', 'getTranscriptsList', ef);
+
+    expect(requests).toHaveLength(101);
+    expect(requests[0].variables).toEqual({ limit: 50, skip: 0 });
+    expect(requests[100].variables).toEqual({ limit: 50, skip: 5000 });
+    expect(output).toHaveLength(5050);
+    expect(output[0].json).toEqual({
+      success: true,
+      data: { id: 't-0' },
+      page: { truncated: true },
+    });
+    expect(output[5049].json).toEqual({
+      success: true,
+      data: { id: 't-5049' },
+      page: { truncated: true },
+    });
+    expect(output.every((o: any) => o.json.page?.truncated === true)).toBe(true);
+  });
+
+  it('does not mark results truncated when the last page at the maximum is short', async () => {
+    const pages = Array.from({ length: 100 }, (_, page) => bitesPage(items('b', page * 50, 50)));
+    pages.push(bitesPage(items('b', 5000, 10)));
+    const { ef, requests } = harness({ filterBy: 'myTeam', returnAll: true }, pages);
+
+    const output = await run('bite', 'getBites', ef);
+
+    expect(requests).toHaveLength(101);
+    expect(requests[100].variables).toEqual({ limit: 50, skip: 5000, myTeam: true });
+    expect(output).toHaveLength(5010);
+    expect(output.every((o: any) => !('page' in o.json))).toBe(true);
+  });
+
+  it('keeps the pages already fetched when a later page is rate limited', async () => {
+    const firstPage = items('t', 1, 50);
+    const secondPage = items('t', 51, 50);
+    const rateLimited = {
+      statusCode: 429,
+      headers: { 'retry-after': '3600' },
+      body: {
+        errors: [
+          {
+            message: 'Too many requests',
+            extensions: {
+              code: 'too_many_requests',
+              metadata: { retryAfter: Date.now() + 3_600_000 },
+            },
+          },
+        ],
+      },
+    };
+    const { ef, requests } = harness({ returnAll: true }, [
+      transcriptsPage(firstPage),
+      transcriptsPage(secondPage),
+      rateLimited,
+    ]);
+    (ef as any).continueOnFail = () => true;
+
+    const output = await run('transcript', 'getTranscriptsList', ef);
+
+    expect(requests.map((r) => r.variables!.skip)).toEqual([0, 50, 100]);
+    expect(output).toHaveLength(1);
+    expect(output[0].json.error).toMatchObject({
+      code: 'too_many_requests',
+      retryAfterSeconds: 3600,
+      partial: {
+        completed: [...firstPage, ...secondPage],
+        rejected: [100],
+        pending: [],
+      },
+    });
+    expect(output[0].json.error.details).toContain(
+      'Before the limit was reached, 100 records were fetched over 2 pages; continue from skip 100 (set it as the Skip value).',
+    );
+  });
+
+  it('Filter By Transcript sends neither limit nor skip and applies Limit and Skip in the node', async () => {
+    const bites = [{ id: 'b-1' }, { id: 'b-2' }, { id: 'b-3' }, { id: 'b-4' }];
+    const { ef, requests } = harness(
+      { filterBy: 'transcript', transcriptId: 't-1', returnAll: false, limit: 2, skip: 1 },
+      [bitesPage(bites)],
+    );
+
+    const output = await run('bite', 'getBites', ef);
+
+    expect(requests).toHaveLength(1);
+    expect(requests[0].variables).toEqual({ transcriptId: 't-1' });
+    expect(output).toEqual([
+      { json: { success: true, data: { id: 'b-2' } } },
+      { json: { success: true, data: { id: 'b-3' } } },
+    ]);
+  });
+
+  it('Filter By Transcript with Return All returns every bite in one request', async () => {
+    const bites = [{ id: 'b-1' }, { id: 'b-2' }, { id: 'b-3' }];
+    const { ef, requests } = harness(
+      { filterBy: 'transcript', transcriptId: 't-1', returnAll: true, limit: 1, skip: 2 },
+      [bitesPage(bites)],
+    );
+
+    const output = await run('bite', 'getBites', ef);
+
+    expect(requests).toHaveLength(1);
+    expect(requests[0].variables).toEqual({ transcriptId: 't-1' });
+    expect(output).toEqual([
+      { json: { success: true, data: { id: 'b-1' } } },
+      { json: { success: true, data: { id: 'b-2' } } },
+      { json: { success: true, data: { id: 'b-3' } } },
+    ]);
+  });
+
+  it('treats a missing or null list as an empty page', async () => {
+    const transcript = harness({ returnAll: true }, [ok({ transcripts: null })]);
+    const bite = harness({ filterBy: 'mine', returnAll: true }, [bitesPage(null)]);
+
+    const transcriptOutput = await run('transcript', 'getTranscriptsList', transcript.ef);
+    const biteOutput = await run('bite', 'getBites', bite.ef);
+
+    expect(transcript.requests).toHaveLength(1);
+    expect(transcriptOutput).toEqual([]);
+    expect(bite.requests).toHaveLength(1);
+    expect(biteOutput).toEqual([]);
+  });
+});

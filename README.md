@@ -50,7 +50,7 @@ AskFred is Fireflies' AI assistant for querying your meetings in natural languag
 
 Bites are short video or audio clips created from a transcript.
 
-- **Get List** — list bite clips; optional filters: `mine`, `transcriptId`, `myTeam`, `limit`, `skip`
+- **Get List** — list bite clips; optional filters: `mine`, `transcriptId`, `myTeam`, `limit`, `skip`; supports Return All
 - **Get** — get a specific bite by ID
 - **Create** — create a bite from a transcript; requires `transcriptId`, `startTime`, `endTime`; optional: `name`, `mediaType` (audio / video), `privacies`
 
@@ -85,7 +85,7 @@ The four live-meeting operations need the meeting ID from **Get Active Meetings*
 ### Transcript
 
 - **Get** — get the full transcript by ID
-- **Get List** — list transcripts with optional filters: `limit`, `skip`, `title`, `fromDate`, `toDate`, `hostEmail`, `organizerEmail`, `participantEmail`, `userId`, `mine`, `keyword`, `scope`, `organizers`, `participants`, `channelId`
+- **Get List** — list transcripts with optional filters: `limit`, `skip`, `title`, `fromDate`, `toDate`, `hostEmail`, `organizerEmail`, `participantEmail`, `userId`, `mine`, `keyword`, `scope`, `organizers`, `participants`, `channelId`; supports Return All
 - **Get Summary** — get the AI-generated summary for a transcript
 - **Get Analytics** — get analytics (sentiment, topics, engagement) for a transcript
 - **Get Audio URL** — get the audio download URL for a transcript
