@@ -1,4 +1,4 @@
-// Resolved from @firefliesai/shared-libs.oxlint-config 0.0.13, with local overrides and built-in rules in place of the private plugin.
+// Resolved from @firefliesai/shared-libs.oxlint-config 0.0.15, with local overrides and built-in rules in place of the private plugin.
 export default {
   plugins: ['eslint', 'typescript', 'unicorn', 'oxc', 'import', 'jsdoc', 'node', 'promise'],
   jsPlugins: [
@@ -110,6 +110,7 @@ export default {
       },
     ],
     'no-unused-vars': 'off',
+    'no-useless-assignment': 'error',
     'no-var': 'error',
     'no-void': 'error',
     'object-shorthand': [
@@ -155,6 +156,7 @@ export default {
     'prefer-rest-params': 'error',
     'prefer-spread': 'error',
     'prefer-template': 'error',
+    'preserve-caught-error': 'error',
     'require-await': 'error',
     'unicode-bom': ['error', 'never'],
     'use-isnan': [
@@ -321,6 +323,7 @@ export default {
     'jsdoc/require-returns-description': 'warn',
     'regexp/confusing-quantifier': 'warn',
     'regexp/control-character-escape': 'error',
+    'regexp/match-any': 'error',
     'regexp/negation': 'error',
     'regexp/no-contradiction-with-assertion': 'error',
     'regexp/no-control-character': 'error',
@@ -331,12 +334,18 @@ export default {
     'regexp/no-empty-character-class': 'error',
     'regexp/no-empty-group': 'error',
     'regexp/no-empty-lookarounds-assertion': 'error',
+    'regexp/no-empty-string-literal': 'error',
     'regexp/no-escape-backspace': 'error',
+    'regexp/no-extra-lookaround-assertions': 'error',
     'regexp/no-invalid-regexp': 'error',
+    'regexp/no-invisible-character': 'error',
     'regexp/no-lazy-ends': 'warn',
+    'regexp/no-legacy-features': 'error',
     'regexp/no-misleading-capturing-group': 'warn',
     'regexp/no-misleading-unicode-character': 'error',
     'regexp/no-missing-g-flag': 'error',
+    'regexp/no-non-standard-flag': 'error',
+    'regexp/no-obscure-range': 'error',
     'regexp/no-octal': 'error',
     'regexp/no-optional-assertion': 'error',
     'regexp/no-potentially-useless-backreference': 'warn',
@@ -354,16 +363,23 @@ export default {
     'regexp/no-useless-non-capturing-group': 'warn',
     'regexp/no-useless-quantifier': 'warn',
     'regexp/no-useless-range': 'warn',
+    'regexp/no-useless-set-operand': 'error',
+    'regexp/no-useless-string-literal': 'error',
+    'regexp/no-useless-two-nums-quantifier': 'error',
     'regexp/no-zero-quantifier': 'error',
     'regexp/optimal-lookaround-quantifier': 'warn',
     'regexp/optimal-quantifier-concatenation': 'warn',
     'regexp/prefer-character-class': 'warn',
     'regexp/prefer-d': 'warn',
     'regexp/prefer-plus-quantifier': 'warn',
+    'regexp/prefer-predefined-assertion': 'error',
     'regexp/prefer-question-quantifier': 'warn',
     'regexp/prefer-range': 'warn',
+    'regexp/prefer-set-operation': 'error',
     'regexp/prefer-star-quantifier': 'warn',
+    'regexp/prefer-unicode-codepoint-escapes': 'error',
     'regexp/prefer-w': 'warn',
+    'regexp/simplify-set-operations': 'error',
     'regexp/strict': 'warn',
     'regexp/use-ignore-case': 'warn',
     'de-morgan/no-negated-conjunction': 'warn',
@@ -388,8 +404,15 @@ export default {
   },
   overrides: [
     {
+      files: ['**/*.{js,cjs,mjs}', '**/*.jsx'],
+      rules: {
+        'no-undef': 'error',
+      },
+    },
+    {
       files: ['**/*.{ts,cts,mts}', '**/*.tsx'],
       rules: {
+        'no-array-constructor': 'error',
         'typescript/array-type': [
           'error',
           {
