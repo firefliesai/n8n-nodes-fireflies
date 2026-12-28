@@ -40,5 +40,5 @@ This checks module loading, not discovery in a running n8n editor or live API au
 - Credentials live in `credentials/FirefliesApi.credentials.ts`. Keep API keys in n8n credentials, never in source, fixtures, or logs. Do not log meeting or user content.
 - `package.json` lists the compiled node and credential paths under `n8n`. Keep those paths aligned with source changes.
 - Do not bump the version for documentation-only changes. Merging a version bump to `main` triggers npm publication, then a tag and GitHub release.
-- The scheduled API coverage workflow compares the operations in the Fireflies API docs with the queries and mutations the node uses; it finds new operations, not changed fields. Add new operations, aliases or intentional omissions in `.github/api-coverage.mjs`.
+- The scheduled API coverage workflow compares the operation names in the Fireflies API docs with the operations the node uses; it finds new operation names, not changed fields. Add new operations to `nodes/Fireflies/helpers/queries.ts`, and keep the alias and intentionally left-out lists in `.github/api-coverage.mjs` up to date.
 - A version bump needs `.github/release-notes/<version>.md`. Follow [the release notes format](.github/release-notes/README.md). Do not publish manually as a verification step.
