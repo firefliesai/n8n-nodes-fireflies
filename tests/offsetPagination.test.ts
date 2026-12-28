@@ -81,6 +81,17 @@ describe('offset-paginated lists', () => {
     ]);
   });
 
+  it('keeps single-page Limit and Skip values as given when they are strings', async () => {
+    const { ef, requests } = harness({ returnAll: false, limit: '20', skip: '5' }, [
+      transcriptsPage([{ id: 't-1' }]),
+    ]);
+
+    await run('transcript', 'getTranscriptsList', ef);
+
+    expect(requests).toHaveLength(1);
+    expect(requests[0].variables).toEqual({ limit: '20', skip: '5' });
+  });
+
   it('keeps the single-page Mine bites request and output when returnAll is absent', async () => {
     const data = [{ id: 'b-1' }, { id: 'b-2' }];
     const { ef, requests } = harness({ filterBy: 'mine', limit: 20, skip: 5 }, [bitesPage(data)]);
@@ -203,6 +214,27 @@ describe('offset-paginated lists', () => {
     expect(output[0].json).toEqual({ success: true, data: { id: 't-20' } });
   });
 
+  it('computes numeric skips when Limit is above 50 and Skip is a string', async () => {
+    const { ef, requests } = harness(
+      { filterBy: 'mine', returnAll: false, limit: '120', skip: '20' },
+      [
+        bitesPage(items('b', 20, 50)),
+        bitesPage(items('b', 70, 50)),
+        bitesPage(items('b', 120, 30)),
+      ],
+    );
+
+    const output = await run('bite', 'getBites', ef);
+
+    expect(requests.map((r) => [r.variables!.skip, r.variables!.limit])).toEqual([
+      [20, 50],
+      [70, 50],
+      [120, 50],
+    ]);
+    expect(output).toHaveLength(120);
+    expect(output[0].json).toEqual({ success: true, data: { id: 'b-20' } });
+  });
+
   it('clamps a generated skip to 5000 when the user Skip is not aligned', async () => {
     const { ef, requests } = harness({ returnAll: false, limit: 100, skip: 4990 }, [
       transcriptsPage(items('t', 4990, 50)),
@@ -229,26 +261,33 @@ describe('offset-paginated lists', () => {
     });
   });
 
-  it('clamps a Mine bites skip to 5000 and dedupes the overlap', async () => {
-    const { ef, requests } = harness(
-      { filterBy: 'mine', returnAll: false, limit: 100, skip: 4990 },
-      [bitesPage(items('b', 4990, 50)), bitesPage(items('b', 5000, 50))],
-    );
+  it.each(['mine', 'myTeam'])(
+    '%s Skip 4990 Limit 100 clamps to 5000 when the page returns fewer items than requested',
+    async (filterBy) => {
+      const firstPage = items('b', 4990, 50).filter((item) => item.id !== 'b-4995');
+      const { ef, requests } = harness({ filterBy, returnAll: false, limit: 100, skip: 4990 }, [
+        bitesPage(firstPage),
+        bitesPage(items('b', 5000, 50)),
+      ]);
 
-    const output = await run('bite', 'getBites', ef);
+      const output = await run('bite', 'getBites', ef);
 
-    expect(requests.map((r) => [r.variables!.skip, r.variables!.limit])).toEqual([
-      [4990, 50],
-      [5000, 50],
-    ]);
-    expect(output).toHaveLength(60);
-    expect(new Set(output.map((o: any) => o.json.data.id)).size).toBe(60);
-    expect(output[59].json).toEqual({
-      success: true,
-      data: { id: 'b-5049' },
-      page: { truncated: true },
-    });
-  });
+      expect(requests.map((r) => [r.variables!.skip, r.variables!.limit])).toEqual([
+        [4990, 50],
+        [5000, 50],
+      ]);
+      expect(output).toHaveLength(59);
+      expect(new Set(output.map((o: any) => o.json.data.id)).size).toBe(59);
+      expect(output.slice(-10).map((o: any) => o.json.data.id)).toEqual(
+        items('b', 5040, 10).map((item) => item.id),
+      );
+      expect(output[58].json).toEqual({
+        success: true,
+        data: { id: 'b-5049' },
+        page: { truncated: true },
+      });
+    },
+  );
 
   it('sends a skip above 5000 that the user typed', async () => {
     const { ef, requests } = harness({ returnAll: false, limit: 120, skip: 5100 }, [
@@ -287,17 +326,37 @@ describe('offset-paginated lists', () => {
     expect(output.every((o: any) => o.json.page?.truncated === true)).toBe(true);
   });
 
-  it('does not mark results truncated when the last page at the maximum is short', async () => {
+  it('does not mark Transcript results truncated when the last page at the maximum is short', async () => {
+    const pages = Array.from({ length: 100 }, (_, page) =>
+      transcriptsPage(items('t', page * 50, 50)),
+    );
+    pages.push(transcriptsPage(items('t', 5000, 10)));
+    const { ef, requests } = harness({ returnAll: true }, pages);
+
+    const output = await run('transcript', 'getTranscriptsList', ef);
+
+    expect(requests).toHaveLength(101);
+    expect(requests[100].variables).toEqual({ limit: 50, skip: 5000 });
+    expect(output).toHaveLength(5010);
+    expect(output.every((o: any) => !('page' in o.json))).toBe(true);
+  });
+
+  it('marks My Team results truncated at the maximum when the last page returns some items', async () => {
     const pages = Array.from({ length: 100 }, (_, page) => bitesPage(items('b', page * 50, 50)));
-    pages.push(bitesPage(items('b', 5000, 10)));
+    pages.push(bitesPage(items('b', 5000, 50).filter((item) => item.id !== 'b-5010')));
     const { ef, requests } = harness({ filterBy: 'myTeam', returnAll: true }, pages);
 
     const output = await run('bite', 'getBites', ef);
 
     expect(requests).toHaveLength(101);
     expect(requests[100].variables).toEqual({ limit: 50, skip: 5000, myTeam: true });
-    expect(output).toHaveLength(5010);
-    expect(output.every((o: any) => !('page' in o.json))).toBe(true);
+    expect(output).toHaveLength(5049);
+    expect(output.every((o: any) => o.json.page?.truncated === true)).toBe(true);
+    expect(output[5048].json).toEqual({
+      success: true,
+      data: { id: 'b-5049' },
+      page: { truncated: true },
+    });
   });
 
   it('keeps the pages already fetched when a later page is rate limited', async () => {
@@ -360,6 +419,21 @@ describe('offset-paginated lists', () => {
     ]);
   });
 
+  it('Filter By Transcript slices Limit and Skip when they arrive as strings', async () => {
+    const bites = items('tb', 0, 60);
+    const { ef, requests } = harness(
+      { filterBy: 'transcript', transcriptId: 't-1', returnAll: false, limit: '3', skip: '2' },
+      [bitesPage(bites)],
+    );
+
+    const output = await run('bite', 'getBites', ef);
+
+    expect(requests).toHaveLength(1);
+    expect(requests[0].variables).toEqual({ transcriptId: 't-1' });
+    expect(output).toHaveLength(3);
+    expect(output.map((o: any) => o.json.data.id)).toEqual(['tb-2', 'tb-3', 'tb-4']);
+  });
+
   it('Filter By Transcript with Return All returns every bite in one request', async () => {
     const bites = [{ id: 'b-1' }, { id: 'b-2' }, { id: 'b-3' }];
     const { ef, requests } = harness(
@@ -418,7 +492,7 @@ describe('offset-paginated lists', () => {
   });
 
   it.each(['mine', 'myTeam'])(
-    'Limit 51 on %s keeps requesting 50 when item 50 is hidden',
+    'Limit 51 on %s keeps requesting 50 when the page returns fewer items than requested',
     async (filterBy) => {
       const { ef, requests } = harness({ returnAll: false, filterBy, limit: 51, skip: 0 }, [
         bitesPage(items('b', 0, 50)),
@@ -438,7 +512,7 @@ describe('offset-paginated lists', () => {
     },
   );
 
-  it('Mine Limit 60 keeps requesting 50 when items 50-59 are hidden', async () => {
+  it('Mine Limit 60 keeps requesting 50 when the page returns fewer items than requested', async () => {
     const { ef, requests } = harness({ filterBy: 'mine', returnAll: false, limit: 60, skip: 0 }, [
       bitesPage(items('b', 0, 50)),
       bitesPage(items('b', 60, 40)),
@@ -457,7 +531,7 @@ describe('offset-paginated lists', () => {
     expect(output[59].json).toEqual({ success: true, data: { id: 'b-69' } });
   });
 
-  it('Limit 120 keeps requesting 50 when items 100-119 are hidden', async () => {
+  it('Limit 120 keeps requesting 50 when the page returns fewer items than requested', async () => {
     const { ef, requests } = harness(
       { filterBy: 'myTeam', returnAll: false, limit: 120, skip: 0 },
       [bitesPage(items('b', 0, 50)), bitesPage(items('b', 50, 50)), bitesPage(items('b', 120, 30))],

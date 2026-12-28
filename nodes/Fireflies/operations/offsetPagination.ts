@@ -18,8 +18,8 @@ export interface OffsetPageRequest<T> {
   readItems: (data: any) => T[] | null | undefined;
   /** Fetch every page (`returnAll`), or pages until `limit` results are collected. */
   returnAll: boolean;
-  limit?: number;
-  skip: number;
+  limit?: number | string;
+  skip: number | string;
   /** A page shorter than requested ends the list; otherwise only an empty page does. */
   stopOnShortPage: boolean;
 }
@@ -37,14 +37,16 @@ export async function fetchOffsetPages<T>(
   ef: IExecuteFunctions,
   { query, variables, readItems, returnAll, limit, skip, stopOnShortPage }: OffsetPageRequest<T>,
 ): Promise<OffsetPage<T>> {
-  const requested = limit ?? PAGE_SIZE;
+  const requested = Number(limit ?? PAGE_SIZE);
   const singlePage = !returnAll && requested <= PAGE_SIZE;
   const items: T[] = [];
   const seen = new Set<unknown>();
-  let currentSkip = returnAll ? 0 : skip;
+  let currentSkip = returnAll ? 0 : Number(skip);
   let lastPageFull = false;
+  let lastPageNonEmpty = false;
   let clampedToCap = false;
   const collected = () => (returnAll ? items : items.slice(0, requested));
+  const truncated = () => (stopOnShortPage ? lastPageFull : lastPageNonEmpty);
 
   for (let page = 0; page < MAX_PAGES; page++) {
     const pageSize = singlePage
@@ -56,8 +58,8 @@ export async function fetchOffsetPages<T>(
     try {
       data = await callGraphQLApi.call(ef, query, {
         ...variables,
-        limit: pageSize,
-        skip: currentSkip,
+        limit: singlePage ? (limit ?? PAGE_SIZE) : pageSize,
+        skip: singlePage ? skip : currentSkip,
       });
     } catch (error) {
       throw withPageProgress(error, items, { page, skip: currentSkip });
@@ -65,6 +67,7 @@ export async function fetchOffsetPages<T>(
     const raw = readItems(data) ?? [];
     if (singlePage) return { items: raw };
     lastPageFull = raw.length === pageSize;
+    lastPageNonEmpty = raw.length > 0;
     for (const item of raw) {
       const id = (item as { id?: unknown } | null)?.id;
       if (id != null) {
@@ -74,7 +77,7 @@ export async function fetchOffsetPages<T>(
       items.push(item);
     }
     if (clampedToCap) {
-      return { items: collected(), truncated: lastPageFull };
+      return { items: collected(), truncated: truncated() };
     }
     const exhausted = stopOnShortPage ? raw.length < pageSize : raw.length === 0;
     if ((!returnAll && items.length >= requested) || exhausted) {
@@ -82,16 +85,21 @@ export async function fetchOffsetPages<T>(
     }
     const nextSkip = currentSkip + pageSize;
     if (nextSkip > MAX_SKIP) {
-      if (!returnAll && currentSkip < MAX_SKIP && lastPageFull && items.length < requested) {
+      const canClamp =
+        !returnAll &&
+        currentSkip < MAX_SKIP &&
+        items.length < requested &&
+        (stopOnShortPage ? lastPageFull : lastPageNonEmpty);
+      if (canClamp) {
         currentSkip = MAX_SKIP;
         clampedToCap = true;
         continue;
       }
-      return { items: collected(), truncated: lastPageFull };
+      return { items: collected(), truncated: truncated() };
     }
     currentSkip = nextSkip;
   }
-  return { items: collected(), truncated: lastPageFull };
+  return { items: collected(), truncated: truncated() };
 }
 
 /** Attach the pages already fetched to a rate-limit error, or return the error unchanged. */

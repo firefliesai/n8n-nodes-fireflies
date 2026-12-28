@@ -20,7 +20,8 @@ export async function getBites(
       const response = await callGraphQLApi.call(ef, getBitesQuery, { transcriptId });
       bites = (response.bites ?? []) as Array<Record<string, any>>;
       if (!returnAll) {
-        bites = bites.slice(skip, skip + limit);
+        const start = Number(skip);
+        bites = bites.slice(start, start + Number(limit));
       }
     } else {
       const variables: Record<string, any> = {};
