@@ -51,6 +51,7 @@ export const resourceOperationsFunctions: { [key: string]: { [key: string]: any 
   },
   meeting: {
     getActiveMeetings: meeting.getActiveMeetings,
+    getUpcomingMeetings: meeting.getUpcomingMeetings,
     addToLiveMeeting: meeting.addToLiveMeeting,
     updateMeetingState: meeting.updateMeetingState,
     createLiveActionItem: meeting.createLiveActionItem,
