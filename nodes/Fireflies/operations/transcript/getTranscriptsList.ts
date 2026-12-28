@@ -60,7 +60,7 @@ export async function getTranscriptsList(
     const page = await fetchOffsetPages(ef, {
       query: getTranscriptsListQuery,
       variables,
-      readItems: (data) => data?.transcripts,
+      readItems: (data) => data.transcripts,
       returnAll,
       limit,
       skip,

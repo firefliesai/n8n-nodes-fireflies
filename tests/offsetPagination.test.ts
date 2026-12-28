@@ -203,17 +203,51 @@ describe('offset-paginated lists', () => {
     expect(output[0].json).toEqual({ success: true, data: { id: 't-20' } });
   });
 
-  it('never sends a generated skip above 5000', async () => {
-    const { ef, requests } = harness({ returnAll: false, limit: 200, skip: 4990 }, [
+  it('clamps a generated skip to 5000 when the user Skip is not aligned', async () => {
+    const { ef, requests } = harness({ returnAll: false, limit: 100, skip: 4990 }, [
       transcriptsPage(items('t', 4990, 50)),
-      transcriptsPage(items('t', 5040, 50)),
+      transcriptsPage(items('t', 5000, 50)),
     ]);
 
     const output = await run('transcript', 'getTranscriptsList', ef);
 
-    expect(requests.map((r) => [r.variables!.skip, r.variables!.limit])).toEqual([[4990, 50]]);
-    expect(output).toHaveLength(50);
-    expect(output[0].json.page).toEqual({ truncated: true });
+    expect(requests.map((r) => [r.variables!.skip, r.variables!.limit])).toEqual([
+      [4990, 50],
+      [5000, 50],
+    ]);
+    expect(output).toHaveLength(60);
+    expect(new Set(output.map((o: any) => o.json.data.id)).size).toBe(60);
+    expect(output[0].json).toEqual({
+      success: true,
+      data: { id: 't-4990' },
+      page: { truncated: true },
+    });
+    expect(output[59].json).toEqual({
+      success: true,
+      data: { id: 't-5049' },
+      page: { truncated: true },
+    });
+  });
+
+  it('clamps a Mine bites skip to 5000 and dedupes the overlap', async () => {
+    const { ef, requests } = harness(
+      { filterBy: 'mine', returnAll: false, limit: 100, skip: 4990 },
+      [bitesPage(items('b', 4990, 50)), bitesPage(items('b', 5000, 50))],
+    );
+
+    const output = await run('bite', 'getBites', ef);
+
+    expect(requests.map((r) => [r.variables!.skip, r.variables!.limit])).toEqual([
+      [4990, 50],
+      [5000, 50],
+    ]);
+    expect(output).toHaveLength(60);
+    expect(new Set(output.map((o: any) => o.json.data.id)).size).toBe(60);
+    expect(output[59].json).toEqual({
+      success: true,
+      data: { id: 'b-5049' },
+      page: { truncated: true },
+    });
   });
 
   it('sends a skip above 5000 that the user typed', async () => {
@@ -355,5 +389,91 @@ describe('offset-paginated lists', () => {
     expect(transcriptOutput).toEqual([]);
     expect(bite.requests).toHaveLength(1);
     expect(biteOutput).toEqual([]);
+  });
+
+  it('fails when a 200 response has no GraphQL data', async () => {
+    const transcript = harness({ returnAll: true }, [ok(undefined)]);
+    const mine = harness({ filterBy: 'mine', returnAll: true }, [ok(undefined)]);
+    const team = harness({ filterBy: 'myTeam', returnAll: true }, [ok(undefined)]);
+    const byTranscript = harness({ filterBy: 'transcript', transcriptId: 't-1', returnAll: true }, [
+      ok(undefined),
+    ]);
+
+    await expect(run('transcript', 'getTranscriptsList', transcript.ef)).rejects.toThrow(
+      "Cannot read properties of undefined (reading 'transcripts')",
+    );
+    await expect(run('bite', 'getBites', mine.ef)).rejects.toThrow(
+      "Cannot read properties of undefined (reading 'bites')",
+    );
+    await expect(run('bite', 'getBites', team.ef)).rejects.toThrow(
+      "Cannot read properties of undefined (reading 'bites')",
+    );
+    await expect(run('bite', 'getBites', byTranscript.ef)).rejects.toThrow(
+      "Cannot read properties of undefined (reading 'bites')",
+    );
+    expect(transcript.requests).toHaveLength(1);
+    expect(mine.requests).toHaveLength(1);
+    expect(team.requests).toHaveLength(1);
+    expect(byTranscript.requests).toHaveLength(1);
+  });
+
+  it.each(['mine', 'myTeam'])(
+    'Limit 51 on %s keeps requesting 50 when item 50 is hidden',
+    async (filterBy) => {
+      const { ef, requests } = harness({ returnAll: false, filterBy, limit: 51, skip: 0 }, [
+        bitesPage(items('b', 0, 50)),
+        bitesPage(items('b', 51, 49)),
+      ]);
+
+      const output = await run('bite', 'getBites', ef);
+
+      expect(requests.map((r) => [r.variables!.skip, r.variables!.limit])).toEqual([
+        [0, 50],
+        [50, 50],
+      ]);
+      expect(requests.every((r) => r.variables!.limit === 50)).toBe(true);
+      expect(output).toHaveLength(51);
+      expect(output[0].json).toEqual({ success: true, data: { id: 'b-0' } });
+      expect(output[50].json).toEqual({ success: true, data: { id: 'b-51' } });
+    },
+  );
+
+  it('Mine Limit 60 keeps requesting 50 when items 50-59 are hidden', async () => {
+    const { ef, requests } = harness({ filterBy: 'mine', returnAll: false, limit: 60, skip: 0 }, [
+      bitesPage(items('b', 0, 50)),
+      bitesPage(items('b', 60, 40)),
+    ]);
+
+    const output = await run('bite', 'getBites', ef);
+
+    expect(requests.map((r) => [r.variables!.skip, r.variables!.limit])).toEqual([
+      [0, 50],
+      [50, 50],
+    ]);
+    expect(requests.every((r) => r.variables!.limit === 50)).toBe(true);
+    expect(output).toHaveLength(60);
+    expect(output[49].json).toEqual({ success: true, data: { id: 'b-49' } });
+    expect(output[50].json).toEqual({ success: true, data: { id: 'b-60' } });
+    expect(output[59].json).toEqual({ success: true, data: { id: 'b-69' } });
+  });
+
+  it('Limit 120 keeps requesting 50 when items 100-119 are hidden', async () => {
+    const { ef, requests } = harness(
+      { filterBy: 'myTeam', returnAll: false, limit: 120, skip: 0 },
+      [bitesPage(items('b', 0, 50)), bitesPage(items('b', 50, 50)), bitesPage(items('b', 120, 30))],
+    );
+
+    const output = await run('bite', 'getBites', ef);
+
+    expect(requests.map((r) => [r.variables!.skip, r.variables!.limit])).toEqual([
+      [0, 50],
+      [50, 50],
+      [100, 50],
+    ]);
+    expect(requests.every((r) => r.variables!.limit === 50)).toBe(true);
+    expect(output).toHaveLength(120);
+    expect(output[99].json).toEqual({ success: true, data: { id: 'b-99' } });
+    expect(output[100].json).toEqual({ success: true, data: { id: 'b-120' } });
+    expect(output[119].json).toEqual({ success: true, data: { id: 'b-139' } });
   });
 });

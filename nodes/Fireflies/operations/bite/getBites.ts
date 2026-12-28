@@ -32,7 +32,7 @@ export async function getBites(
       const page = await fetchOffsetPages<Record<string, any>>(ef, {
         query: getBitesQuery,
         variables,
-        readItems: (data) => data?.bites,
+        readItems: (data) => data.bites,
         returnAll,
         limit,
         skip,
