@@ -1,4 +1,4 @@
-import { IExecuteFunctions, JsonValue, NodeOperationError } from 'n8n-workflow';
+import { IExecuteFunctions, JsonValue } from 'n8n-workflow';
 import { callGraphQLApi, FirefliesRateLimitError } from '../transport';
 import { PAGE_SIZE } from './cursorPagination';
 
@@ -40,22 +40,10 @@ export async function fetchOffsetPages<T>(
   { query, variables, readItems, returnAll, limit, skip, endRule }: OffsetPageRequest<T>,
 ): Promise<OffsetPage<T>> {
   const requested = Number(limit ?? PAGE_SIZE);
-  const singlePage = !returnAll && Number.isFinite(requested) && requested <= PAGE_SIZE;
   const skipNumber = Number(skip);
-  if (!returnAll && !singlePage) {
-    if (!Number.isFinite(requested)) {
-      throw new NodeOperationError(
-        ef.getNode(),
-        `Limit must be a number, received "${String(limit)}"`,
-      );
-    }
-    if (!Number.isFinite(skipNumber)) {
-      throw new NodeOperationError(
-        ef.getNode(),
-        `Skip must be a number, received "${String(skip)}"`,
-      );
-    }
-  }
+  const singlePage =
+    !returnAll &&
+    (!Number.isFinite(requested) || !Number.isFinite(skipNumber) || requested <= PAGE_SIZE);
   const items: T[] = [];
   const seen = new Set<unknown>();
   let currentSkip = returnAll ? 0 : skipNumber;

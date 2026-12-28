@@ -84,7 +84,8 @@ export const biteFields: INodeProperties[] = [
       {
         name: 'My Team',
         value: 'myTeam',
-        description: 'Return bites from your team',
+        description:
+          'Return bites from your team. My Team lists can end early if many bites in a row are not available to you.',
       },
       {
         name: 'Transcript',

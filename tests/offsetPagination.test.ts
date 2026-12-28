@@ -498,6 +498,44 @@ describe('offset-paginated lists', () => {
     ]);
   });
 
+  it('Filter By Transcript fails on a non-numeric Limit or Skip when Return All is off', async () => {
+    const badLimit = harness(
+      { filterBy: 'transcript', transcriptId: 't-1', returnAll: false, limit: 'abc', skip: 0 },
+      [],
+    );
+    const badSkip = harness(
+      { filterBy: 'transcript', transcriptId: 't-1', returnAll: false, limit: 5, skip: 'x' },
+      [],
+    );
+
+    for (const [h, message] of [
+      [badLimit, 'Limit must be a number, received "abc"'],
+      [badSkip, 'Skip must be a number, received "x"'],
+    ] as const) {
+      const error = await run('bite', 'getBites', h.ef).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(NodeOperationError);
+      expect((error as Error).message).toBe(message);
+      expect(h.requests).toHaveLength(0);
+    }
+  });
+
+  it('Filter By Transcript with Return All ignores a non-numeric Limit and Skip', async () => {
+    const bites = [{ id: 'b-1' }, { id: 'b-2' }];
+    const { ef, requests } = harness(
+      { filterBy: 'transcript', transcriptId: 't-1', returnAll: true, limit: 'abc', skip: 'x' },
+      [bitesPage(bites)],
+    );
+
+    const output = await run('bite', 'getBites', ef);
+
+    expect(requests).toHaveLength(1);
+    expect(requests[0].variables).toEqual({ transcriptId: 't-1' });
+    expect(output).toEqual([
+      { json: { success: true, data: { id: 'b-1' } } },
+      { json: { success: true, data: { id: 'b-2' } } },
+    ]);
+  });
+
   it('treats a missing or null list as an empty page', async () => {
     const transcript = harness({ returnAll: true }, [ok({ transcripts: null })]);
     const bite = harness({ filterBy: 'mine', returnAll: true }, [bitesPage(null)]);
@@ -594,34 +632,47 @@ describe('offset-paginated lists', () => {
     expect(output[119].json).toEqual({ success: true, data: { id: 'b-119' } });
   });
 
-  it('rejects a non-numeric Limit on a paged path without sending a request', async () => {
-    const transcript = harness({ returnAll: false, limit: 'abc', skip: 0 }, []);
-    const team = harness({ filterBy: 'myTeam', returnAll: false, limit: 'abc', skip: 0 }, []);
+  it('sends a non-numeric Limit unchanged in one request when Return All is off', async () => {
+    const transcript = harness({ returnAll: false, limit: 'abc', skip: 0 }, [
+      transcriptsPage([{ id: 't-1' }, { id: 't-2' }]),
+    ]);
+    const team = harness({ filterBy: 'myTeam', returnAll: false, limit: 'abc', skip: 0 }, [
+      bitesPage([{ id: 'b-1' }]),
+    ]);
 
-    for (const [resource, operation, h] of [
-      ['transcript', 'getTranscriptsList', transcript],
-      ['bite', 'getBites', team],
-    ] as const) {
-      const error = await run(resource, operation, h.ef).catch((e: unknown) => e);
-      expect(error).toBeInstanceOf(NodeOperationError);
-      expect((error as Error).message).toBe('Limit must be a number, received "abc"');
-      expect(h.requests).toHaveLength(0);
-    }
+    const transcriptOutput = await run('transcript', 'getTranscriptsList', transcript.ef);
+    const teamOutput = await run('bite', 'getBites', team.ef);
+
+    expect(transcript.requests).toHaveLength(1);
+    expect(transcript.requests[0].variables).toEqual({ limit: 'abc', skip: 0 });
+    expect(transcriptOutput).toEqual([
+      { json: { success: true, data: { id: 't-1' } } },
+      { json: { success: true, data: { id: 't-2' } } },
+    ]);
+    expect(team.requests).toHaveLength(1);
+    expect(team.requests[0].variables).toEqual({ limit: 'abc', skip: 0, myTeam: true });
+    expect(teamOutput).toEqual([{ json: { success: true, data: { id: 'b-1' } } }]);
   });
 
-  it('rejects a non-numeric Skip on a paged path without sending a request', async () => {
-    const transcript = harness({ returnAll: false, limit: 120, skip: 'x' }, []);
-    const team = harness({ filterBy: 'myTeam', returnAll: false, limit: 120, skip: 'x' }, []);
+  it('sends a non-numeric Skip unchanged in one request when Return All is off', async () => {
+    const transcript = harness({ returnAll: false, limit: 120, skip: 'x' }, [
+      transcriptsPage(items('t', 1, 10)),
+    ]);
+    const team = harness({ filterBy: 'myTeam', returnAll: false, limit: 120, skip: 'x' }, [
+      bitesPage(items('b', 1, 10)),
+    ]);
 
-    for (const [resource, operation, h] of [
-      ['transcript', 'getTranscriptsList', transcript],
-      ['bite', 'getBites', team],
-    ] as const) {
-      const error = await run(resource, operation, h.ef).catch((e: unknown) => e);
-      expect(error).toBeInstanceOf(NodeOperationError);
-      expect((error as Error).message).toBe('Skip must be a number, received "x"');
-      expect(h.requests).toHaveLength(0);
-    }
+    const transcriptOutput = await run('transcript', 'getTranscriptsList', transcript.ef);
+    const teamOutput = await run('bite', 'getBites', team.ef);
+
+    expect(transcript.requests).toHaveLength(1);
+    expect(transcript.requests[0].variables).toEqual({ limit: 120, skip: 'x' });
+    expect(transcriptOutput).toHaveLength(10);
+    expect(transcriptOutput[0].json).toEqual({ success: true, data: { id: 't-1' } });
+    expect(team.requests).toHaveLength(1);
+    expect(team.requests[0].variables).toEqual({ limit: 120, skip: 'x', myTeam: true });
+    expect(teamOutput).toHaveLength(10);
+    expect(teamOutput[0].json).toEqual({ success: true, data: { id: 'b-1' } });
   });
 
   it('keeps single-page raw Limit and Skip values, including a non-numeric Skip', async () => {

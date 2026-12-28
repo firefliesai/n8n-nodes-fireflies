@@ -1,4 +1,4 @@
-import { IExecuteFunctions, INodeExecutionData } from 'n8n-workflow';
+import { IExecuteFunctions, INodeExecutionData, NodeOperationError } from 'n8n-workflow';
 import { callGraphQLApi } from '../../transport';
 import { getBitesQuery, handleOperationError } from '../../helpers';
 import { fetchOffsetPages } from '../offsetPagination';
@@ -17,11 +17,28 @@ export async function getBites(
     let truncated = false;
     if (filterBy === 'transcript') {
       const transcriptId = ef.getNodeParameter('transcriptId', index) as string;
+      const start = Number(skip);
+      const count = Number(limit);
+      if (!returnAll) {
+        if (!Number.isFinite(count)) {
+          throw new NodeOperationError(
+            ef.getNode(),
+            `Limit must be a number, received "${String(limit)}"`,
+            { itemIndex: index },
+          );
+        }
+        if (!Number.isFinite(start)) {
+          throw new NodeOperationError(
+            ef.getNode(),
+            `Skip must be a number, received "${String(skip)}"`,
+            { itemIndex: index },
+          );
+        }
+      }
       const response = await callGraphQLApi.call(ef, getBitesQuery, { transcriptId });
       bites = (response.bites ?? []) as Array<Record<string, any>>;
       if (!returnAll) {
-        const start = Number(skip);
-        bites = bites.slice(start, start + Number(limit));
+        bites = bites.slice(start, start + count);
       }
     } else {
       const variables: Record<string, any> = {};

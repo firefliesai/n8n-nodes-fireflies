@@ -50,7 +50,7 @@ AskFred is Fireflies' AI assistant for querying your meetings in natural languag
 
 Bites are short video or audio clips created from a transcript.
 
-- **Get List** — list bite clips; optional filters: `mine`, `transcriptId`, `myTeam`, `limit`, `skip`; supports Return All
+- **Get List** — list bite clips; optional filters: `mine`, `transcriptId`, `myTeam`, `limit`, `skip`; supports Return All. My Team lists can end early if many bites in a row are not available to you.
 - **Get** — get a specific bite by ID
 - **Create** — create a bite from a transcript; requires `transcriptId`, `startTime`, `endTime`; optional: `name`, `mediaType` (audio / video), `privacies`
 
