@@ -59,17 +59,17 @@ export function parseLlms(text) {
 }
 
 export function parseNodeOperations(queries = documents) {
-  const names = [];
+  const names = new Set();
   for (const value of Object.values(queries)) {
     if (typeof value !== 'string' || !/^\s*(?:query|mutation)\b/.test(value)) continue;
     for (const definition of parse(value).definitions) {
       if (definition.kind !== Kind.OPERATION_DEFINITION) continue;
       for (const selection of definition.selectionSet.selections) {
-        if (selection.kind === Kind.FIELD) names.push(selection.name.value);
+        if (selection.kind === Kind.FIELD) names.add(selection.name.value);
       }
     }
   }
-  return names;
+  return [...names];
 }
 
 export function findMissingOperations(docsOperations, nodeOperationNames) {
