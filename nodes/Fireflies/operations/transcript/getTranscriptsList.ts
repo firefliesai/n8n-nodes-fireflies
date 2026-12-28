@@ -64,7 +64,7 @@ export async function getTranscriptsList(
       returnAll,
       limit,
       skip,
-      stopOnShortPage: true,
+      endRule: 'shortPage',
     });
 
     return page.items.map((transcript: any) => ({

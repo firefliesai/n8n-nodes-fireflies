@@ -37,7 +37,7 @@ export async function getBites(
         returnAll,
         limit,
         skip,
-        stopOnShortPage: false,
+        endRule: filterBy === 'myTeam' ? 'threeEmptyPages' : 'shortPage',
       });
       bites = page.items;
       truncated = Boolean(page.truncated);

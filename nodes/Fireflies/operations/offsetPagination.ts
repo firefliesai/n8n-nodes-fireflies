@@ -8,9 +8,11 @@ const MAX_PAGES = MAX_SKIP / PAGE_SIZE + 1;
 
 export interface OffsetPage<T> {
   items: T[];
-  /** Return All or Limit stopped at the maximum offset while the last page was full. */
+  /** The list stopped at the maximum offset while more results could follow. */
   truncated?: boolean;
 }
+
+export type OffsetEndRule = 'shortPage' | 'threeEmptyPages';
 
 export interface OffsetPageRequest<T> {
   query: string;
@@ -20,8 +22,8 @@ export interface OffsetPageRequest<T> {
   returnAll: boolean;
   limit?: number | string;
   skip: number | string;
-  /** A page shorter than requested ends the list; otherwise only an empty page does. */
-  stopOnShortPage: boolean;
+  /** A list ends at a short page, or after three empty pages in a row. */
+  endRule: OffsetEndRule;
 }
 
 /**
@@ -35,7 +37,7 @@ export interface OffsetPageRequest<T> {
  */
 export async function fetchOffsetPages<T>(
   ef: IExecuteFunctions,
-  { query, variables, readItems, returnAll, limit, skip, stopOnShortPage }: OffsetPageRequest<T>,
+  { query, variables, readItems, returnAll, limit, skip, endRule }: OffsetPageRequest<T>,
 ): Promise<OffsetPage<T>> {
   const requested = Number(limit ?? PAGE_SIZE);
   const singlePage = !returnAll && requested <= PAGE_SIZE;
@@ -44,14 +46,15 @@ export async function fetchOffsetPages<T>(
   let currentSkip = returnAll ? 0 : Number(skip);
   let lastPageFull = false;
   let lastPageNonEmpty = false;
+  let emptyPages = 0;
   let clampedToCap = false;
   const collected = () => (returnAll ? items : items.slice(0, requested));
-  const truncated = () => (stopOnShortPage ? lastPageFull : lastPageNonEmpty);
+  const truncated = () => (endRule === 'shortPage' ? lastPageFull : lastPageNonEmpty);
 
   for (let page = 0; page < MAX_PAGES; page++) {
     const pageSize = singlePage
       ? requested
-      : stopOnShortPage && !returnAll
+      : endRule === 'shortPage' && !returnAll
         ? Math.min(PAGE_SIZE, Math.max(1, requested - items.length))
         : PAGE_SIZE;
     let data: unknown;
@@ -68,6 +71,7 @@ export async function fetchOffsetPages<T>(
     if (singlePage) return { items: raw };
     lastPageFull = raw.length === pageSize;
     lastPageNonEmpty = raw.length > 0;
+    emptyPages = lastPageNonEmpty ? 0 : emptyPages + 1;
     for (const item of raw) {
       const id = (item as { id?: unknown } | null)?.id;
       if (id != null) {
@@ -79,7 +83,7 @@ export async function fetchOffsetPages<T>(
     if (clampedToCap) {
       return { items: collected(), truncated: truncated() };
     }
-    const exhausted = stopOnShortPage ? raw.length < pageSize : raw.length === 0;
+    const exhausted = endRule === 'shortPage' ? raw.length < pageSize : emptyPages >= 3;
     if ((!returnAll && items.length >= requested) || exhausted) {
       return { items: collected() };
     }
@@ -89,7 +93,7 @@ export async function fetchOffsetPages<T>(
         !returnAll &&
         currentSkip < MAX_SKIP &&
         items.length < requested &&
-        (stopOnShortPage ? lastPageFull : lastPageNonEmpty);
+        (endRule === 'shortPage' ? lastPageFull : lastPageNonEmpty);
       if (canClamp) {
         currentSkip = MAX_SKIP;
         clampedToCap = true;
