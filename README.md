@@ -123,7 +123,7 @@ If you host n8n yourself, the URL must be public and use HTTPS. Set `WEBHOOK_URL
 
 ### Events
 
-By default, every event you choose on the Fireflies webhook page starts the workflow, including events Fireflies adds later. To limit a workflow to certain events, select them in the **Events** field:
+By default, every meeting event you choose on the Fireflies webhook page starts the workflow, including meeting events Fireflies adds later. To limit a workflow to certain events, select them in the **Events** field:
 
 - `meeting.transcribed`: the transcript is ready
 - `meeting.summarized`: the summary is ready
