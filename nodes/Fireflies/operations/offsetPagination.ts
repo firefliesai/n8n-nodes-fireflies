@@ -18,18 +18,13 @@ export interface OffsetPageRequest<T> {
   query: string;
   variables: Record<string, unknown>;
   readItems: (data: any) => T[] | null | undefined;
-  /** Fetch every page (`returnAll`), or pages until `limit` results are collected. */
-  returnAll: boolean;
-  limit?: number | string;
-  skip: number | string;
   /** A list ends at a short page, or after three empty pages in a row. */
   endRule: OffsetEndRule;
 }
 
 /**
- * Fetch an offset-paginated query (`limit` and `skip`): every page when
- * `returnAll`, otherwise as many pages as it takes to collect `limit` results.
- * A Limit of PAGE_SIZE or less is the single request the node sent before.
+ * Fetch every page of an offset-paginated query (`limit` 50, `skip` 0 to 5000)
+ * for Return All. Repeated ids are kept once; items without an id are kept.
  *
  * A rate limit on a later page does not discard the pages already fetched:
  * they ride on the error as partial progress (`completed`), with the skip of
@@ -37,42 +32,21 @@ export interface OffsetPageRequest<T> {
  */
 export async function fetchOffsetPages<T>(
   ef: IExecuteFunctions,
-  { query, variables, readItems, returnAll, limit, skip, endRule }: OffsetPageRequest<T>,
+  { query, variables, readItems, endRule }: OffsetPageRequest<T>,
 ): Promise<OffsetPage<T>> {
-  const requested = Number(limit ?? PAGE_SIZE);
-  const skipNumber = Number(skip);
-  const singlePage =
-    !returnAll &&
-    (!Number.isFinite(requested) || !Number.isFinite(skipNumber) || requested <= PAGE_SIZE);
   const items: T[] = [];
   const seen = new Set<unknown>();
-  let currentSkip = returnAll ? 0 : skipNumber;
-  let lastPageFull = false;
   let emptyPages = 0;
-  let clampedToCap = false;
-  const collected = () => (returnAll ? items : items.slice(0, requested));
-  const truncated = () =>
-    endRule === 'shortPage' ? lastPageFull : items.length > 0 && emptyPages < 3;
 
   for (let page = 0; page < MAX_PAGES; page++) {
-    const pageSize = singlePage
-      ? requested
-      : endRule === 'shortPage' && !returnAll
-        ? Math.min(PAGE_SIZE, Math.max(1, requested - items.length))
-        : PAGE_SIZE;
+    const skip = page * PAGE_SIZE;
     let data: unknown;
     try {
-      data = await callGraphQLApi.call(ef, query, {
-        ...variables,
-        limit: singlePage ? (limit ?? PAGE_SIZE) : pageSize,
-        skip: singlePage ? skip : currentSkip,
-      });
+      data = await callGraphQLApi.call(ef, query, { ...variables, limit: PAGE_SIZE, skip });
     } catch (error) {
-      throw withPageProgress(error, items, { page, skip: currentSkip });
+      throw withPageProgress(error, items, { page, skip });
     }
     const raw = readItems(data) ?? [];
-    if (singlePage) return { items: raw };
-    lastPageFull = raw.length === pageSize;
     emptyPages = raw.length > 0 ? 0 : emptyPages + 1;
     for (const item of raw) {
       const id = (item as { id?: unknown } | null)?.id;
@@ -82,30 +56,10 @@ export async function fetchOffsetPages<T>(
       }
       items.push(item);
     }
-    if (clampedToCap) {
-      return { items: collected(), truncated: truncated() };
-    }
-    const exhausted = endRule === 'shortPage' ? raw.length < pageSize : emptyPages >= 3;
-    if ((!returnAll && items.length >= requested) || exhausted) {
-      return { items: collected() };
-    }
-    const nextSkip = currentSkip + pageSize;
-    if (nextSkip > MAX_SKIP) {
-      const canClamp =
-        !returnAll &&
-        currentSkip < MAX_SKIP &&
-        items.length < requested &&
-        (endRule === 'shortPage' ? lastPageFull : emptyPages < 3);
-      if (canClamp) {
-        currentSkip = MAX_SKIP;
-        clampedToCap = true;
-        continue;
-      }
-      return { items: collected(), truncated: truncated() };
-    }
-    currentSkip = nextSkip;
+    const exhausted = endRule === 'shortPage' ? raw.length < PAGE_SIZE : emptyPages >= 3;
+    if (exhausted) return { items };
   }
-  return { items: collected(), truncated: truncated() };
+  return { items, truncated: true };
 }
 
 /** Attach the pages already fetched to a rate-limit error, or return the error unchanged. */
@@ -114,14 +68,15 @@ function withPageProgress(
   items: unknown[],
   { page, skip }: { page: number; skip: number },
 ): unknown {
-  if (error instanceof FirefliesRateLimitError && items.length > 0) {
+  if (error instanceof FirefliesRateLimitError && page > 0) {
+    const pages = `${page} ${page === 1 ? 'page' : 'pages'}`;
     return error.withPartialProgress({
       completed: items as unknown as JsonValue[],
       rejected: [skip],
       pending: [],
       summary:
-        `Before the limit was reached, ${items.length} records were fetched over ${page} pages; ` +
-        `continue from skip ${skip} (set it as the Skip value).`,
+        `Before the limit was reached, ${items.length} records were fetched over ${pages}; ` +
+        `the run stopped early. Turn Return All off and set Skip to ${skip} to continue.`,
     });
   }
   return error;

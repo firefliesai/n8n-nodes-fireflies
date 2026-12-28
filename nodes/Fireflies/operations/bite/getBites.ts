@@ -10,30 +10,24 @@ export async function getBites(
   try {
     const returnAll = ef.getNodeParameter('returnAll', index, false) as boolean;
     const filterBy = ef.getNodeParameter('filterBy', index) as string;
-    const limit = ef.getNodeParameter('limit', index, 10) as number;
-    const skip = ef.getNodeParameter('skip', index, 0) as number;
 
     let bites: Array<Record<string, any>>;
     let truncated = false;
     if (filterBy === 'transcript') {
       const transcriptId = ef.getNodeParameter('transcriptId', index) as string;
-      const start = Number(skip);
-      const count = Number(limit);
+      let start = 0;
+      let count = 0;
       if (!returnAll) {
-        if (!Number.isFinite(count)) {
-          throw new NodeOperationError(
-            ef.getNode(),
-            `Limit must be a number, received "${String(limit)}"`,
-            { itemIndex: index },
-          );
-        }
-        if (!Number.isFinite(start)) {
-          throw new NodeOperationError(
-            ef.getNode(),
-            `Skip must be a number, received "${String(skip)}"`,
-            { itemIndex: index },
-          );
-        }
+        count = wholeNumber(ef, index, {
+          field: 'Limit',
+          raw: ef.getNodeParameter('limit', index, 10),
+          minimum: 1,
+        });
+        start = wholeNumber(ef, index, {
+          field: 'Skip',
+          raw: ef.getNodeParameter('skip', index, 0),
+          minimum: 0,
+        });
       }
       const response = await callGraphQLApi.call(ef, getBitesQuery, { transcriptId });
       bites = (response.bites ?? []) as Array<Record<string, any>>;
@@ -42,22 +36,28 @@ export async function getBites(
       }
     } else {
       const variables: Record<string, any> = {};
+      if (!returnAll) {
+        variables.limit = ef.getNodeParameter('limit', index, 10);
+        variables.skip = ef.getNodeParameter('skip', index, 0);
+      }
       if (filterBy === 'mine') {
         variables.mine = true;
       } else if (filterBy === 'myTeam') {
         variables.myTeam = true;
       }
-      const page = await fetchOffsetPages<Record<string, any>>(ef, {
-        query: getBitesQuery,
-        variables,
-        readItems: (data) => data.bites,
-        returnAll,
-        limit,
-        skip,
-        endRule: filterBy === 'myTeam' ? 'threeEmptyPages' : 'shortPage',
-      });
-      bites = page.items;
-      truncated = Boolean(page.truncated);
+      if (returnAll) {
+        const page = await fetchOffsetPages<Record<string, any>>(ef, {
+          query: getBitesQuery,
+          variables,
+          readItems: (data) => data.bites,
+          endRule: filterBy === 'myTeam' ? 'threeEmptyPages' : 'shortPage',
+        });
+        bites = page.items;
+        truncated = Boolean(page.truncated);
+      } else {
+        const response = await callGraphQLApi.call(ef, getBitesQuery, variables);
+        bites = (response.bites ?? []) as Array<Record<string, any>>;
+      }
     }
 
     return bites.map((bite) => ({
@@ -76,4 +76,21 @@ export async function getBites(
     );
     return [{ json: errorResponse }];
   }
+}
+
+function wholeNumber(
+  ef: IExecuteFunctions,
+  index: number,
+  { field, raw, minimum }: { field: 'Limit' | 'Skip'; raw: unknown; minimum: number },
+): number {
+  const text = typeof raw === 'string' ? raw.trim() : raw;
+  const value = text === null || text === undefined || text === '' ? Number.NaN : Number(text);
+  if (!Number.isSafeInteger(value) || value < minimum) {
+    throw new NodeOperationError(
+      ef.getNode(),
+      `${field} must be a whole number of ${minimum} or more, received "${String(raw)}"`,
+      { itemIndex: index },
+    );
+  }
+  return value;
 }

@@ -1,4 +1,5 @@
 import { IExecuteFunctions, INodeExecutionData } from 'n8n-workflow';
+import { callGraphQLApi } from '../../transport';
 import { getTranscriptsListQuery, handleOperationError } from '../../helpers';
 import { fetchOffsetPages } from '../offsetPagination';
 
@@ -8,8 +9,6 @@ export async function getTranscriptsList(
 ): Promise<INodeExecutionData[]> {
   try {
     const returnAll = ef.getNodeParameter('returnAll', index, false) as boolean;
-    const limit = ef.getNodeParameter('limit', index, 50) as number;
-    const skip = ef.getNodeParameter('skip', index, 0) as number;
 
     const filters = ef.getNodeParameter('filters', index, {}) as {
       title?: string;
@@ -29,6 +28,11 @@ export async function getTranscriptsList(
     };
 
     const variables: Record<string, any> = {};
+
+    if (!returnAll) {
+      variables.limit = ef.getNodeParameter('limit', index, 50);
+      variables.skip = ef.getNodeParameter('skip', index, 0);
+    }
 
     if (filters.title) variables.title = filters.title;
     if (filters.date !== undefined) variables.date = filters.date;
@@ -57,21 +61,27 @@ export async function getTranscriptsList(
     }
     if (filters.channelId) variables.channelId = filters.channelId;
 
-    const page = await fetchOffsetPages(ef, {
-      query: getTranscriptsListQuery,
-      variables,
-      readItems: (data) => data.transcripts,
-      returnAll,
-      limit,
-      skip,
-      endRule: 'shortPage',
-    });
+    let transcripts: any[];
+    let truncated = false;
+    if (returnAll) {
+      const page = await fetchOffsetPages(ef, {
+        query: getTranscriptsListQuery,
+        variables,
+        readItems: (data) => data.transcripts,
+        endRule: 'shortPage',
+      });
+      transcripts = page.items;
+      truncated = Boolean(page.truncated);
+    } else {
+      const response = await callGraphQLApi.call(ef, getTranscriptsListQuery, variables);
+      transcripts = response.transcripts ?? [];
+    }
 
-    return page.items.map((transcript: any) => ({
+    return transcripts.map((transcript: any) => ({
       json: {
         success: true,
         data: transcript,
-        ...(page.truncated && { page: { truncated: true } }),
+        ...(truncated && { page: { truncated: true } }),
       },
     }));
   } catch (error) {
