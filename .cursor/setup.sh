@@ -21,6 +21,10 @@ install_node() {
     mkdir -p "$toolchain"
     tar -xJf "$archive" --strip-components=1 -C "$toolchain"
   )
+  if [[ $(ldd "$toolchain/bin/node") == *'libatomic.so.1 => not found'* ]]; then
+    sudo apt-get update -qq
+    sudo apt-get install -y --no-install-recommends libatomic1
+  fi
   sudo ln -sfn "$toolchain/bin/node" /usr/local/bin/node
 }
 
